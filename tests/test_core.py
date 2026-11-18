@@ -18,10 +18,13 @@ def test_amounts():
     assert extract_amount_usd("no money here") is None
 
 
-def test_news_unrelated_to_tase_is_dropped(signal):
-    assert signal(art("Weather forecast: sunny weekend")) is None
-    assert signal(art("Google to acquire Wiz for $32 billion")) is None  # no TASE company or sector in the story
+def test_noise_is_dropped_but_business_events_are_kept(signal):
+    assert signal(art("Weather forecast: sunny weekend")) is None          # no company, sector or event
     assert signal(art("רכישת בית בתל אביב")) is None
+    s = signal(art("Anthropic files for IPO at $60 billion valuation"))      # event, but no TASE link
+    assert s is not None and s.event_type == "ipo" and s.links == []
+    linked = signal(art("Bezeq files for IPO of its fiber arm"))
+    assert linked.score > s.score                                          # a TASE link outranks an unlinked event
 
 
 def test_big_exit_in_a_sector_outranks_small_funding(signal):

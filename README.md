@@ -6,8 +6,10 @@ emails you when something new appears. Plain Python process, no agents.
 
 ## How it works
 1. Every 10 minutes it polls the feeds in `newsroom/config.yaml` plus the TASE offerings API.
-2. Each new article is linked to companies/sectors (see below). Stories that touch no TASE company or
-   sector are ignored.
+2. Each new article is linked to companies/sectors (see below). A story is kept if it touches a TASE company
+   or sector, **or** its headline is a clear business event (IPO, M&A, a funding round with an amount) even
+   with no TASE link - e.g. a foreign IPO. That one is stored with no links and scored lower. Everything else
+   (politics, crime, weather) is dropped.
 3. **An email is sent only if that poll found new relevant news** (first seen in this poll and published
    within `fresh_minutes`). The email lists the new items and ends with a **24-hour report** of all
    relevant news grouped by sector. No new news = no email.

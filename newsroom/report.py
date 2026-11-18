@@ -45,7 +45,7 @@ def _tags(ents: dict) -> tuple[str, str]:
 
 def _primary_sector(ents: dict) -> str:
     direct = [s["name"] for s in ents["sectors"] if s["relation"] == "direct"]
-    return (direct or [s["name"] for s in ents["sectors"]] or ["Company news (no sector)"])[0]
+    return (direct or [s["name"] for s in ents["sectors"]] or ["Other market news (no TASE link)"])[0]
 
 
 def _why_lines(ents: dict) -> list[str]:

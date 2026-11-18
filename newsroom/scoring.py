@@ -29,9 +29,9 @@ def _recency_factor(pub: datetime | None) -> float:
 
 
 def build_signal(a: Article, cfg: dict, links: list[Link]) -> Signal | None:
-    """Score an article. Returns None when it has no link to any TASE company or sector."""
-    if not links:
-        return None
+    """Score an article. Returns None only when it has neither a link to a TASE company/sector nor a
+    recognisable business event (IPO, M&A, funding...): pure politics/crime/weather is noise.
+    A story with an event but no link (e.g. a foreign IPO) is kept at a reduced score."""
     amount: float | None = None
     matched: list[str] = []
     if a.preset:
@@ -41,14 +41,18 @@ def build_signal(a: Article, cfg: dict, links: list[Link]) -> Signal | None:
         res = classify(a.title)
         if res:
             amount = extract_amount_usd(a.title)
+            if not links and not (res[0] in ("exit_acquisition", "ipo") or (res[0] == "funding_round" and amount)):
+                return None  # no TASE link to confirm the context: Hebrew 'גיוס'/'סבב' alone also mean draft/round
         else:
-            res = classify(a.text)
+            res = classify(a.text) if links else None
             if res:
                 res = (res[0], res[1] * 0.85, res[2], res[3])  # summary-only match: lower confidence
         if res:
             etype, base, why, matched = res
-        else:
+        elif links:
             etype, base, why = "general_news", GENERAL_WEIGHT, "News touching a TASE-listed company or sector."
+        else:
+            return None
 
     low = a.text.lower()
     watch_hits = [w for w in cfg.get("watchlist", []) if w and w.lower() in low]
