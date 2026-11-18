@@ -32,6 +32,16 @@ CREATE TABLE IF NOT EXISTS article_sectors(
   uid TEXT, sector_id TEXT, relation TEXT, reason TEXT, PRIMARY KEY(uid, sector_id)
 );
 CREATE INDEX IF NOT EXISTS ix_ac_company ON article_companies(company_id);
+
+-- One row per (company, article): an article about 3 companies gives 3 rows, a company in 2 articles gives 2.
+CREATE TABLE IF NOT EXISTS company_news(
+  company_id TEXT, company_name TEXT, sector_id TEXT, uid TEXT,
+  relation TEXT, reason TEXT,
+  title TEXT, url TEXT, source TEXT, published TEXT, event_type TEXT, score REAL,
+  PRIMARY KEY(company_id, uid)
+);
+CREATE INDEX IF NOT EXISTS ix_cn_uid ON company_news(uid);
+CREATE INDEX IF NOT EXISTS ix_cn_time ON company_news(published);
 CREATE INDEX IF NOT EXISTS ix_as_sector ON article_sectors(sector_id);
 
 -- One row per (article, company-or-sector) for analysis: SELECT * FROM v_news_entities WHERE ...
@@ -65,6 +75,20 @@ class Store:
             self.db.execute("ALTER TABLE articles RENAME TO articles_v1")
             self.db.execute("DROP INDEX IF EXISTS ix_fetched")
         self.db.executescript(SCHEMA)
+        self._backfill_company_news()
+
+    _COMPANY_NEWS_SQL = (
+        "INSERT OR IGNORE INTO company_news(company_id,company_name,sector_id,uid,relation,reason,"
+        "title,url,source,published,event_type,score) "
+        "SELECT c.id, c.name_en, c.sector_id, a.uid, x.relation, x.reason, a.title, a.url, a.source, "
+        "COALESCE(a.published, a.fetched_at), a.event_type, a.score "
+        "FROM article_companies x JOIN articles a ON a.uid=x.uid JOIN companies c ON c.id=x.company_id")
+
+    def _backfill_company_news(self) -> None:
+        """Databases created before company_news existed: fill it from the links already stored."""
+        if self.db.execute("SELECT 1 FROM company_news LIMIT 1").fetchone() is None:
+            self.db.execute(self._COMPANY_NEWS_SQL)
+            self.db.commit()
 
     # ---- universe ----------------------------------------------------------------------------
     def sync_universe(self, seed_rows: list[dict], sectors: dict[str, tuple[str, str]]) -> None:
@@ -122,6 +146,7 @@ class Store:
                 table, col = ("article_companies", "company_id") if l.kind == "company" else ("article_sectors", "sector_id")
                 self.db.execute(f"INSERT OR IGNORE INTO {table}(uid,{col},relation,reason) VALUES(?,?,?,?)",
                                 (a.uid, l.id, l.relation, l.reason))
+            self.db.execute(self._COMPANY_NEWS_SQL + " WHERE x.uid=?", (a.uid,))
         self.db.commit()
 
     def is_duplicate_story(self, title: str, event_type: str, company_ids: set[str] = frozenset(),

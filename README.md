@@ -36,8 +36,16 @@ Run forever on Windows: Task Scheduler -> trigger "At log on" -> action
 - Indirect company links: parent <-> subsidiary/holding (news on Matrix also links Formula Systems).
 
 ## The database (`newsroom.db`)
-`articles`, `companies`, `sectors`, `company_aliases`, `article_companies`, `article_sectors`, and a view that
-flattens everything for analysis:
+`articles`, `companies`, `sectors`, `company_aliases`, `article_companies`, `article_sectors`, `company_news`,
+and a view that flattens everything for analysis.
+
+`company_news` has one row per company per article (an article about 3 companies gives 3 rows; a company in
+2 articles gives 2 rows), with the article title/url/time, event type, score and the direct/indirect link:
+```sql
+SELECT company_name, published, relation, event_type, score, title
+FROM company_news WHERE company_id='teva' ORDER BY published DESC;
+```
+
 ```sql
 SELECT news_time, entity_name, relation, event_type, score, title
 FROM v_news_entities WHERE entity_type='company' AND entity_name LIKE 'Bezeq%' ORDER BY news_time DESC;
