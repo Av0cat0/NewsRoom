@@ -1,0 +1,78 @@
+# Sector taxonomy used to link news to sectors.
+# Keywords are regexes run on normalised text: lower-case, no quotes/geresh, punctuation -> space
+# (so נדל"ן becomes "נדלן" and צה"ל becomes "צהל"). Edit freely; unknown ids in universe.csv are rejected.
+
+sectors:
+  banks:              {en: Banks,                       he: בנקים}
+  insurance_finance:  {en: Insurance & Finance,         he: ביטוח ופיננסים}
+  real_estate:        {en: Real Estate,                 he: נדל"ן}
+  energy_oil_gas:     {en: Oil & Gas,                   he: נפט וגז}
+  power_renewables:   {en: Power & Renewables,          he: חשמל ואנרגיה מתחדשת}
+  tech:               {en: Technology & Software,       he: טכנולוגיה ותוכנה}
+  semis_electronics:  {en: Semiconductors & Electronics, he: שבבים ואלקטרוניקה}
+  defense_aero:       {en: Defense & Aerospace,         he: ביטחון ותעופה}
+  pharma_health:      {en: Pharma & Healthcare,         he: פארמה ובריאות}
+  retail_consumer:    {en: Retail & Consumer,           he: קמעונאות וצריכה}
+  food_bev:           {en: Food & Beverage,             he: מזון ומשקאות}
+  telecom_media:      {en: Telecom & Media,             he: תקשורת ומדיה}
+  construction_infra: {en: Construction & Infrastructure, he: בנייה ותשתיות}
+  industry_materials: {en: Industry & Materials,        he: תעשייה וחומרים}
+  transport_logistics: {en: Transport & Logistics,      he: תחבורה ולוגיסטיקה}
+  holdings:           {en: Holding Companies,           he: חברות אחזקה}
+
+# Article is ABOUT the sector itself  ->  relation "direct"
+keywords:
+  banks: ['הבנקים', 'מערכת הבנקאות', 'israeli banks', 'banking sector', 'בנקאות']
+  insurance_finance: ['ביטוח', 'insurance', 'קרנות פנסיה', 'pension fund', 'קופות גמל', 'שוק ההון', 'capital market', 'כרטיסי אשראי', 'credit card']
+  real_estate: ['נדלן', 'real estate', 'שוק הדיור', 'מחירי הדיור', 'housing market', 'התחדשות עירונית', 'urban renewal']
+  energy_oil_gas: ['natural gas', 'גז טבעי', 'לוויתן', 'leviathan', 'tamar gas', 'מאגר תמר', 'חיפושי נפט', 'חיפושי גז', 'בתי זיקוק', 'oil refiner']
+  power_renewables: ['solar', 'סולארי', 'אנרגיה מתחדשת', 'renewable energy', 'חברת החשמל', 'רשות החשמל', 'אגירת אנרגיה', 'energy storage', 'wind farm']
+  tech: ['הייטק', 'high tech', 'hi tech', 'hightech', 'cyber', 'סייבר', 'בינה מלאכותית', 'artificial intelligence', '\bai\b', 'saas', 'סטארטאפ', 'סטרטאפ', 'startup', 'פינטק', 'fintech', 'software', 'תוכנה', 'cloud']
+  semis_electronics: ['semiconductor', 'שבבים', 'מוליכים למחצה', '\bchips?\b', 'wafer']
+  defense_aero: ['תעשיות ביטחוניות', 'תעשייה ביטחונית', 'defense', 'ייצוא ביטחוני', 'משרד הביטחון', 'ministry of defense', 'כיפת ברזל', 'iron dome', 'drone', 'רחפנ', 'aerospace', 'תעשייה האווירית', 'רפאל מערכות', 'rafael advanced']
+  pharma_health: ['pharma', 'פארמה', 'תרופ', 'biotech', 'ביוטק', 'medical device', 'מכשור רפואי', '\bfda\b', 'clinical trial', 'ניסוי קליני']
+  retail_consumer: ['retail', 'קמעונא', 'רשתות השיווק', 'e commerce', 'ecommerce', 'קניונים', 'יוקר המחיה']
+  food_bev: ['מזון', 'food industry', 'beverage', 'משקאות']
+  telecom_media: ['telecom', 'סלולר', 'cellular', '\b5g\b', 'תשתיות סיבים', 'אינטרנט סיבים']
+  construction_infra: ['construction', 'תשתיות תחבורה', 'infrastructure project', 'הרכבת הקלה', 'light rail', 'מכרז תחבורתי']
+  industry_materials: ['chemicals', 'כימיקלים', 'fertilizer', 'דשנים', 'potash', 'אשלג']
+  transport_logistics: ['shipping', 'ספנות', 'container ship', 'מכולות', 'airline', 'חברות התעופה', 'נמל חיפה', 'נמל אשדוד']
+
+# Article moves a sector indirectly (macro / cross-sector)  ->  relation "indirect"
+macro:
+  - name: Bank of Israel interest rate
+    pattern: 'בנק ישראל.{0,50}ריבית|ריבית.{0,50}בנק ישראל|החלטת הריבית|הריבית במשק|הפחתת ריבית|העלאת ריבית|bank of israel.{0,50}(rate|interest)|israel.{0,30}interest rate|rate (cut|hike)'
+    sectors: [banks, real_estate, insurance_finance]
+    reason: Interest-rate decision affects bank margins, mortgages and real-estate financing
+  - name: Inflation / CPI
+    pattern: 'מדד המחירים|אינפלציה|inflation|\bcpi\b'
+    sectors: [banks, real_estate, retail_consumer]
+    reason: Inflation moves rates, linked debt and consumer demand
+  - name: Shekel / dollar
+    pattern: 'שער הדולר|שער החליפין|דולר שקל|shekel (weak|strong|jump|slump|surge)|dollar shekel'
+    sectors: [tech, semis_electronics, pharma_health, industry_materials]
+    reason: Exporters earn in dollars and pay costs in shekels
+  - name: US Federal Reserve
+    pattern: 'federal reserve|the fed\b|(?<![א-ת])הפד(?![א-ת])|ריבית בארהב|powell|(?<![א-ת])פאוול(?![א-ת])'
+    sectors: [tech, real_estate, banks]
+    reason: US rates drive tech valuations and local rate expectations
+  - name: Oil price
+    pattern: 'מחיר הנפט|מחירי הנפט|oil prices?|brent|crude oil'
+    sectors: [energy_oil_gas, transport_logistics, industry_materials]
+    reason: Oil price moves energy revenues and fuel-heavy transport costs
+  - name: Chip / AI hardware cycle
+    pattern: 'nvidia|אנבידיה|ai chips?|שבבי ai|tsmc'
+    sectors: [semis_electronics, tech]
+    reason: AI hardware demand drives Israeli chip and equipment suppliers
+  - name: Security / geopolitical escalation
+    pattern: 'החותים|houthi|הים האדום|red sea|הורמוז|hormuz|אסדת הגז|אסדות הגז|gas platform|סגירת (מאגר|אסדת)|\bescalation\b|(?<![א-ת])הסלמה'
+    sectors: [defense_aero, energy_oil_gas, transport_logistics]
+    reason: Regional escalation hits gas platforms, shipping lanes and defense demand
+  - name: Credit rating
+    pattern: 'דירוג האשראי|דירוג אשראי|credit rating|moody|fitch'
+    sectors: [banks, real_estate, insurance_finance]
+    reason: Sovereign/credit rating changes funding costs across financials and property
+  - name: Gas export deals
+    pattern: 'ייצוא גז|gas export|egypt gas|גז למצרים'
+    sectors: [energy_oil_gas, power_renewables]
+    reason: Export deals set gas-field revenues and domestic power costs

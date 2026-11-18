@@ -2,8 +2,10 @@ from __future__ import annotations
 import math
 from datetime import datetime, timezone
 
-from .classify import classify, extract_amount_usd, is_tech_relevant
-from .models import Article, Signal
+from .classify import classify, extract_amount_usd
+from .models import Article, Link, Signal
+
+GENERAL_WEIGHT = 30  # linked to a TASE company/sector but no specific event pattern matched
 
 
 def _amount_factor(amount: float | None) -> float:
@@ -26,39 +28,36 @@ def _recency_factor(pub: datetime | None) -> float:
     return max(0.5, 1.0 - (hours - 24) / 96)
 
 
-def build_signal(a: Article, cfg: dict) -> Signal | None:
-    text = a.text
+def build_signal(a: Article, cfg: dict, links: list[Link]) -> Signal | None:
+    """Score an article. Returns None when it has no link to any TASE company or sector."""
+    if not links:
+        return None
     amount: float | None = None
     matched: list[str] = []
     if a.preset:
-        # Structured source (e.g. TASE offerings): the event is already known.
-        etype, base, why = a.preset
+        etype, base, why = a.preset  # structured source: the event is already known
     else:
-        if a.general_news and not is_tech_relevant(text):
-            return None
         # The headline is the reliable part; summaries often mention unrelated deals and numbers.
         res = classify(a.title)
         if res:
             amount = extract_amount_usd(a.title)
         else:
-            res = classify(text)
-            if not res:
-                return None
-            res = (res[0], res[1] * 0.85, res[2], res[3])  # summary-only match: lower confidence
-        etype, base, why, matched = res
+            res = classify(a.text)
+            if res:
+                res = (res[0], res[1] * 0.85, res[2], res[3])  # summary-only match: lower confidence
+        if res:
+            etype, base, why, matched = res
+        else:
+            etype, base, why = "general_news", GENERAL_WEIGHT, "News touching a TASE-listed company or sector."
 
-    watch_hits = [w for w in cfg.get("watchlist", []) if w and w.lower() in text.lower()]
+    low = a.text.lower()
+    watch_hits = [w for w in cfg.get("watchlist", []) if w and w.lower() in low]
     boost = 1.0 + 0.25 * min(len(watch_hits), 2)
+    if any(l.kind == "company" and l.relation == "direct" for l in links):
+        boost *= 1.15  # a listed company is named in the story
+    if not any(l.relation == "direct" for l in links):
+        boost *= 0.6   # only indirect / macro links
     ev_mult = cfg.get("event_weights", {}).get(etype, 1.0)
 
     score = base * ev_mult * _amount_factor(amount) * a.credibility * _recency_factor(a.published) * boost
-    score = round(min(score, 150), 1)
-
-    th = cfg.get("thresholds", {})
-    if score >= th.get("instant", 85) or (watch_hits and score >= th.get("watchlist_instant", 50)):
-        tier = "instant"
-    elif score >= th.get("digest", 50):
-        tier = "digest"
-    else:
-        tier = "log"
-    return Signal(a, etype, score, tier, amount, matched, watch_hits, why)
+    return Signal(a, etype, round(min(score, 150), 1), links, amount, matched, watch_hits, why)

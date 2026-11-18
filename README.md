@@ -1,35 +1,61 @@
 # NewsRoom
 
-Polls Israeli hi-tech news every 10 minutes, scores articles for investment-relevant events
-(exit/M&A, IPO, funding, market entry, phase change, distress, VC funds; Hebrew + English) and
-emails you. Plain Python process + SQLite, no agents.
+Follows Israeli business/hi-tech news and TASE offerings, links every story to the **TASE-listed
+companies and sectors** it touches (directly or indirectly), stores the links in SQLite for analysis, and
+emails you when something new appears. Plain Python process, no agents.
+
+## How it works
+1. Every 10 minutes it polls the feeds in `newsroom/config.yaml` plus the TASE offerings API.
+2. Each new article is linked to companies/sectors (see below). Stories that touch no TASE company or
+   sector are ignored.
+3. **An email is sent only if that poll found new relevant news** (first seen in this poll and published
+   within `fresh_minutes`). The email lists the new items and ends with a **24-hour report** of all
+   relevant news grouped by sector. No new news = no email.
+4. The first run records what is already in the feeds without emailing.
 
 ## Setup
 ```powershell
 pip install -r requirements.txt
-copy .env.example .env        # fill SMTP_USER / SMTP_APP_PASSWORD (Gmail app password) / MAIL_TO
+copy .env.example .env        # SMTP_USER / SMTP_APP_PASSWORD (Gmail app password) / MAIL_TO / TASE_API_KEY
 python -m newsroom.main --test-notify    # sends a test email
-python -m newsroom.main --once --dry-run # one poll, prints emails instead of sending
-python -m newsroom.main                  # run the service (poll every 10 min, digest 08:00)
+python -m newsroom.main --once --dry-run # one poll, prints the email instead of sending
+python -m newsroom.main                  # run the service
 ```
-The very first run records existing articles silently so you are not flooded.
+Run forever on Windows: Task Scheduler -> trigger "At log on" -> action
+`powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "<path>\run_service.ps1"`.
 
-## Run forever on Windows
-Task Scheduler -> Create Task -> trigger "At log on" -> action:
-`powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "<path>\run_service.ps1"`
+## Which companies and sectors
+- `data/universe.csv` - TASE-listed companies with Hebrew/English names, aliases, sector and parent company.
+  It is a curated starting set (about 110 names), **not the full exchange**. Add rows freely; it is re-read on start.
+  Companies seen as issuers in the TASE offerings feed are added automatically (`origin = tase_api`, sector
+  inferred from the name when obvious).
+- `data/sectors.yaml` - sector list, sector keywords (story is about the sector -> *direct*) and macro rules
+  (e.g. a Bank of Israel rate decision -> banks, real estate, insurance -> *indirect*).
+- Ambiguous names (`לאומי`, `Partner`, `Nova`) only count when the text also talks about markets/companies;
+  short all-caps tickers (`NICE`, `ICL`) are case-sensitive.
+- Indirect company links: parent <-> subsidiary/holding (news on Matrix also links Formula Systems).
 
-## Tuning (newsroom/config.yaml)
-- `watchlist`: companies/VCs that get instant alerts at a lower score bar
-- `thresholds`, `event_weights`: what counts as instant vs digest vs ignored
-- `quiet_hours`: non-watchlist alerts wait for the morning digest
-- `sources`: add/remove feeds. Sites that block plain clients are read via Google News RSS.
+## The database (`newsroom.db`)
+`articles`, `companies`, `sectors`, `company_aliases`, `article_companies`, `article_sectors`, and a view that
+flattens everything for analysis:
+```sql
+SELECT news_time, entity_name, relation, event_type, score, title
+FROM v_news_entities WHERE entity_type='company' AND entity_name LIKE 'Bezeq%' ORDER BY news_time DESC;
 
-## TASE offerings (IPO pipeline)
-Uses the TASE Data Hub "Public Offerings-Online" product (`datawise.tase.co.il`, `apikey` header, key in `TASE_API_KEY`).
-Upcoming and open offerings are polled with the news feeds. A new company with equity (a real IPO) alerts
-immediately, follow-on equity offerings go to the daily digest, bond/debt offerings are only logged.
-When a prospectus moves from draft to final it is treated as a new event, so you see stage changes.
-This product does not carry general Maya filings; the Google News "Maya" feed is a partial stand-in.
+SELECT entity_name, COUNT(*) n, ROUND(AVG(score),1) avg_score
+FROM v_news_entities WHERE entity_type='sector' AND news_time > date('now','-7 day') GROUP BY 1 ORDER BY n DESC;
+```
+
+## Tuning (`newsroom/config.yaml`)
+- `email_min_score`: score an item needs to *trigger* an email (25 by default). Everything linked is still
+  stored and appears in the 24h report. Set `0` to be emailed for any linked news (noisy on general sites).
+- `fresh_minutes`, `report_hours`, `poll_minutes`, `event_weights`, `watchlist` (score boost only, not a filter),
+  optional `quiet_hours`, and the `sources` list. Sites that block plain clients are read via Google News RSS.
+
+## TASE offerings
+Uses the TASE Data Hub "Public Offerings-Online" product (`datawise.tase.co.il`, `apikey` header, key in
+`TASE_API_KEY`). A new company offering shares scores as an IPO, follow-on equity as an offering, bonds lower.
+A prospectus moving from draft to final is a new event. This product does not carry general Maya filings.
 
 ## Tests
 `python -m pytest -q`

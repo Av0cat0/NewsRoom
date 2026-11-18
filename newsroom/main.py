@@ -1,7 +1,6 @@
 from __future__ import annotations
 import argparse
 import logging
-import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -9,10 +8,13 @@ from pathlib import Path
 import yaml
 from dotenv import load_dotenv
 
+from .linker import Linker, load_taxonomy
 from .notify import EmailNotifier
+from .report import build_update
 from .scoring import build_signal
 from .sources import fetch_all
 from .storage import Store
+from .universe import load_seed
 
 ROOT = Path(__file__).resolve().parent.parent
 log = logging.getLogger("newsroom")
@@ -32,62 +34,71 @@ def in_quiet_hours(cfg: dict) -> bool:
     return (start <= h or h < end) if start > end else (start <= h < end)
 
 
-def run_cycle(cfg: dict, store: Store, notifier: EmailNotifier, dry_run: bool = False) -> int:
-    """One poll: fetch -> dedupe -> classify -> alert. Returns number of instant alerts sent."""
-    bootstrap = store.is_empty() and cfg.get("bootstrap_silent", True)
-    max_age = timedelta(hours=cfg.get("max_age_hours", 24))
-    cutoff = datetime.now(timezone.utc) - max_age
-    sent = 0
+class App:
+    """Wires config, DB, TASE universe, linker and notifier together."""
 
-    articles = fetch_all(cfg)
-    if bootstrap:
-        log.info("First run: recording %d existing articles silently (no alerts).", len(articles))
+    def __init__(self, cfg: dict, store: Store, notifier: EmailNotifier):
+        self.cfg, self.store, self.notifier = cfg, store, notifier
+        taxonomy = load_taxonomy(ROOT / cfg.get("sectors_yaml", "data/sectors.yaml"))
+        store.sync_universe(load_seed(ROOT / cfg.get("universe_csv", "data/universe.csv")), taxonomy.sectors)
+        self.universe = store.load_universe()
+        self.linker = Linker(self.universe, taxonomy)
 
-    for a in articles:
-        if store.seen(a.uid):
-            continue
-        sig = build_signal(a, cfg)
-        stale = a.published is not None and a.published < cutoff
-        if bootstrap or stale or sig is None:
-            store.save(a, sig, silent=bootstrap or stale)
-            continue
-        if sig.tier != "instant":
-            store.save(a, sig)
-            continue
-        if store.is_duplicate_story(a.title, sig.event_type):
-            store.save(a, sig, silent=True)  # same story already alerted via another outlet
-            continue
-        if in_quiet_hours(cfg) and not sig.watchlist_hits:
-            sig.tier = "digest"  # hold non-watchlist alerts until the morning digest
-            store.save(a, sig)
-            continue
-        store.save(a, sig)
+    def evaluate(self, a):
+        """Link and score one article; None when it has nothing to do with a TASE company or sector."""
+        if a.issuer and not self.universe.resolve(a.issuer):
+            self.store.add_issuer(self.universe, a.issuer)  # an issuer on TASE is TASE-listed by definition
+        return build_signal(a, self.cfg, self.linker.link(a))
+
+    def run_cycle(self, dry_run: bool = False) -> int:
+        """One poll. Emails (new items + 24h report) only if this poll found new relevant news."""
+        cfg, store = self.cfg, self.store
+        bootstrap = store.is_empty() and cfg.get("bootstrap_silent", True)
+        fresh_cut = datetime.now(timezone.utc) - timedelta(minutes=cfg.get("fresh_minutes", 20))
+        min_score = cfg.get("email_min_score", 25)
+
+        articles = fetch_all(cfg)
+        if bootstrap:
+            log.info("First run: recording %d existing articles silently (no email).", len(articles))
+        new_relevant = 0
+        for a in articles:
+            if store.seen(a.uid):
+                continue
+            sig = self.evaluate(a)
+            if sig is None:
+                store.save(a, None)  # not about any TASE company/sector; remember it so we skip it next time
+                continue
+            fresh = (not bootstrap and sig.score >= min_score
+                     and (a.published is None or a.published >= fresh_cut)
+                     and not store.is_duplicate_story(a.title, sig.event_type, {
+                         l.id for l in sig.links if l.kind == "company" and l.relation == "direct"}))
+            store.save(a, sig, pending=fresh)
+            new_relevant += fresh
+
+        pending = store.pending_email()
+        log.info("Poll done: %d new item(s) trigger an email, %d waiting in total.", new_relevant, len(pending))
+        if not pending:
+            return 0
+        if in_quiet_hours(cfg):
+            log.info("Quiet hours: holding %d item(s).", len(pending))
+            return 0
+        report = store.report_rows(cfg.get("report_hours", 24))
+        ents = store.entities(sorted({r["uid"] for r in pending} | {r["uid"] for r in report}))
+        subject, text, body = build_update(pending, report, ents, cfg.get("report_hours", 24))
         try:
-            notifier.send_signal(sig)
-            if not dry_run:
-                store.mark_alerted(a.uid)
-            sent += 1
-        except Exception:  # noqa: BLE001
-            log.exception("Failed to send alert for %s", a.title)
-    log.info("Cycle done: %d instant alert(s).", sent)
-    return sent
-
-
-def run_digest(store: Store, notifier: EmailNotifier, dry_run: bool = False) -> None:
-    rows = store.pending_digest()
-    if not rows:
-        log.info("Digest: nothing to send.")
-        return
-    notifier.send_digest(rows)
-    if not dry_run:
-        store.mark_digested([r["uid"] for r in rows])
+            self.notifier.send_update(subject, text, body)
+        except Exception:  # noqa: BLE001 - keep the items pending; they go out with the next poll
+            log.exception("Email failed; will retry next poll.")
+            return 0
+        if not dry_run:
+            store.mark_emailed([r["uid"] for r in pending])
+        return len(pending)
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="newsroom")
     ap.add_argument("--once", action="store_true", help="run a single poll and exit")
-    ap.add_argument("--digest", action="store_true", help="send the digest now and exit")
-    ap.add_argument("--dry-run", action="store_true", help="print emails instead of sending")
+    ap.add_argument("--dry-run", action="store_true", help="print the email instead of sending it")
     ap.add_argument("--test-notify", action="store_true", help="send a test email and exit")
     ap.add_argument("--config")
     args = ap.parse_args(argv)
@@ -96,6 +107,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
                         handlers=[logging.StreamHandler(sys.stdout),
                                   logging.FileHandler(ROOT / "newsroom.log", encoding="utf-8")])
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     cfg = load_config(args.config)
     notifier = EmailNotifier(cfg, dry_run=args.dry_run)
 
@@ -103,19 +115,15 @@ def main(argv: list[str] | None = None) -> int:
         notifier.send_test()
         return 0
 
-    store = Store(str(ROOT / cfg.get("db_path", "newsroom.db")))
+    app = App(cfg, Store(str(ROOT / cfg.get("db_path", "newsroom.db"))), notifier)
     if args.once:
-        run_cycle(cfg, store, notifier, args.dry_run)
-        return 0
-    if args.digest:
-        run_digest(store, notifier, args.dry_run)
+        app.run_cycle(args.dry_run)
         return 0
 
     from apscheduler.schedulers.blocking import BlockingScheduler
     sched = BlockingScheduler(timezone=cfg.get("timezone", "Asia/Jerusalem"))
-    sched.add_job(run_cycle, "interval", minutes=cfg.get("poll_minutes", 10), args=[cfg, store, notifier],
+    sched.add_job(app.run_cycle, "interval", minutes=cfg.get("poll_minutes", 10),
                   next_run_time=datetime.now(), max_instances=1, coalesce=True, id="poll")
-    sched.add_job(run_digest, "cron", hour=cfg.get("digest_hour", 8), minute=0, args=[store, notifier], id="digest")
     log.info("NewsRoom started: polling every %s min.", cfg.get("poll_minutes", 10))
     try:
         sched.start()
