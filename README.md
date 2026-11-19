@@ -27,10 +27,19 @@ Run forever on Windows: Task Scheduler -> trigger "At log on" -> action
 `powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "<path>\run_service.ps1"`.
 
 ## Which companies and sectors
-- `data/universe.csv` - TASE-listed companies with Hebrew/English names, aliases, sector and parent company.
-  It is a curated starting set (about 110 names), **not the full exchange**. Add rows freely; it is re-read on start.
-  Companies seen as issuers in the TASE offerings feed are added automatically (`origin = tase_api`, sector
-  inferred from the name when obvious).
+The company list is **maintained by the project** (table `companies`) - nothing limits the news to it.
+- `data/universe.csv` only *seeds* the list (about 110 well-known TASE names with Hebrew/English aliases, sector,
+  parent company). It is re-read on start; you never have to edit it.
+- **A company named in a headline that is not in the list is added to it**, and the article links to it
+  (`companies.origin = 'news'`). Names are found by rules in `newsroom/extract.py`: `X raises $40M`,
+  `acquisition of X`, `Acme Ltd`, `חברת X`, `מניית X`, `הנפקת X`, Latin brand names in Hebrew headlines, and so on.
+  Weaker patterns only count when the headline is also a business event (IPO, M&A, funding, layoffs...).
+- Issuers in the TASE offerings feed are added too (`origin = 'tase_api'`).
+- Added companies get a sector when the name or the story makes it obvious, else none. Review what was
+  added with `SELECT name_en, sector_id, origin FROM companies WHERE origin <> 'seed'`.
+- Limits: a company with a Hebrew and an English name can appear twice; headlines that only name a company
+  in passing (no business wording) are not mined; the extractor is rule-based, so odd names get missed
+  and the occasional product or person gets through. Fix by editing the row in `companies`.
 - `data/sectors.yaml` - sector list, sector keywords (story is about the sector -> *direct*) and macro rules
   (e.g. a Bank of Israel rate decision -> banks, real estate, insurance -> *indirect*).
 - Ambiguous names (`לאומי`, `Partner`, `Nova`) only count when the text also talks about markets/companies;

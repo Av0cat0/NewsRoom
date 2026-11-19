@@ -8,6 +8,8 @@ from pathlib import Path
 import yaml
 from dotenv import load_dotenv
 
+from .classify import classify
+from .extract import accepted, extract_companies
 from .linker import Linker, load_taxonomy
 from .notify import EmailNotifier
 from .report import build_update
@@ -45,10 +47,28 @@ class App:
         self.linker = Linker(self.universe, taxonomy)
 
     def evaluate(self, a):
-        """Link and score one article; None when it has nothing to do with a TASE company or sector."""
+        """Link and score one article. A company named in the headline that is not in the list yet is
+        added to it first, so the article links to it. None only for pure noise (see build_signal)."""
         if a.issuer and not self.universe.resolve(a.issuer):
             self.store.add_issuer(self.universe, a.issuer)  # an issuer on TASE is TASE-listed by definition
-        return build_signal(a, self.cfg, self.linker.link(a))
+        links = self.linker.link(a)
+        if not a.preset and self._discover(a, links):
+            links = self.linker.link(a)  # the new companies are matchable now
+        return build_signal(a, self.cfg, links)
+
+    def _discover(self, a, links) -> bool:
+        """Add companies named in the headline that the list does not know. True if any were added."""
+        has_event = classify(a.title) is not None
+        direct_sectors = {l.id for l in links if l.kind == "sector" and l.relation == "direct"}
+        added = False
+        for c in extract_companies(a.title):
+            if self.universe.resolve(c.name) or not accepted(c, has_event, bool(direct_sectors)):
+                continue
+            sector = next(iter(direct_sectors)) if len(direct_sectors) == 1 else None
+            self.store.add_company(self.universe, c.name, "news", sector)
+            log.info("New company added to the list: %s (from: %s)", c.name, a.title[:80])
+            added = True
+        return added
 
     def run_cycle(self, dry_run: bool = False) -> int:
         """One poll. Emails (new items + 24h report) only if this poll found new relevant news."""

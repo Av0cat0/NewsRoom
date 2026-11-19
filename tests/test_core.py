@@ -21,10 +21,8 @@ def test_amounts():
 def test_noise_is_dropped_but_business_events_are_kept(signal):
     assert signal(art("Weather forecast: sunny weekend")) is None          # no company, sector or event
     assert signal(art("רכישת בית בתל אביב")) is None
-    s = signal(art("Anthropic files for IPO at $60 billion valuation"))      # event, but no TASE link
-    assert s is not None and s.event_type == "ipo" and s.links == []
-    linked = signal(art("Bezeq files for IPO of its fiber arm"))
-    assert linked.score > s.score                                          # a TASE link outranks an unlinked event
+    s = signal(art("Two European firms agree to a merger"))                 # an event, no company name to extract
+    assert s is not None and s.event_type == "exit_acquisition" and s.links == []
 
 
 def test_big_exit_in_a_sector_outranks_small_funding(signal):

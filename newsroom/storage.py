@@ -117,15 +117,22 @@ class Store:
                   strong, weak)
         return u
 
-    def add_issuer(self, universe: Universe, name: str) -> str:
-        """An issuer seen on TASE but not in the seed list: it is TASE-listed by definition, so add it."""
-        cid = "tase_" + re.sub(r"\W+", "_", norm(name)).strip("_")
-        sector = infer_sector(name)  # best effort; origin 'tase_api' marks it as inferred
-        c = Company(cid, name.strip(), "", sector, None, "tase_api")
-        self.db.execute("INSERT OR IGNORE INTO companies VALUES(?,?,?,?,?,?)", (cid, c.name_en, "", sector, None, "tase_api"))
+    def add_company(self, universe: Universe, name: str, origin: str, sector: str | None = None) -> str:
+        """Add a company the project has not seen before and make it matchable straight away.
+        origin: 'tase_api' (issuer in the TASE offerings feed) or 'news' (name found in a headline)."""
+        name = name.strip()
+        cid = ("tase_" if origin == "tase_api" else "news_") + re.sub(r"\W+", "_", norm(name)).strip("_")
+        sector = sector or infer_sector(name)  # best effort; a non-seed origin marks the sector as inferred
+        he = name if re.match(r"[א-ת]", name) else ""
+        c = Company(cid, name, he, sector, None, origin)
+        self.db.execute("INSERT OR IGNORE INTO companies VALUES(?,?,?,?,?,?)", (cid, name, he, sector, None, origin))
         self.db.commit()
         universe.add(c)
         return cid
+
+    def add_issuer(self, universe: Universe, name: str) -> str:
+        """An issuer seen on TASE but not in the list: it is TASE-listed by definition, so add it."""
+        return self.add_company(universe, name, "tase_api")
 
     # ---- articles ----------------------------------------------------------------------------
     def is_empty(self) -> bool:

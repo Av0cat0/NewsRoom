@@ -78,7 +78,7 @@ class Linker:
             put("company", cid, c.name_en, "direct", why)
             if c.sector_id:
                 put("sector", c.sector_id, self.t.sectors.get(c.sector_id, (c.sector_id, ""))[0], "direct",
-                    f"sector of {c.name_en}" + (" (inferred from name)" if c.origin == "tase_api" else ""))
+                    f"sector of {c.name_en}" + (" (inferred)" if c.origin != "seed" else ""))
             if c.parent_id and c.parent_id in self.u.companies:
                 put("company", c.parent_id, cname(c.parent_id), "indirect", f"holds/controls {c.name_en}")
             for child in self.u.children(cid):
