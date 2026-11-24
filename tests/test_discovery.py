@@ -59,3 +59,8 @@ def test_company_news_rows_for_new_companies(app, monkeypatch):
     app.run_cycle()
     got = {r["company_name"] for r in app.store.db.execute("SELECT company_name FROM company_news WHERE uid=?", (a.uid,))}
     assert {"Wiz", "Dazz"} <= got
+
+
+def test_the_word_startup_is_never_a_company():
+    assert names("אמזון רוכשת את סטארט־אפ ה-AI הישראלי דקארט") == []     # maqaf hyphen, generic noun
+    assert names("אמזון רוכשת את הסטארטאפ") == []

@@ -1,11 +1,11 @@
 # NewsRoom
 
-Follows Israeli business/hi-tech news and TASE offerings, links every story to the **TASE-listed
-companies and sectors** it touches (directly or indirectly), stores the links in SQLite for analysis, and
-emails you when something new appears. Plain Python process, no agents.
+Follows Israeli business/hi-tech news and TASE offerings, links every story to the companies and sectors it
+touches (directly or indirectly), stores everything in SQLite, shows it in a **web grid** with a suggested
+action per story, and emails you when something new appears. One plain Python process, no agents.
 
 ## How it works
-1. Every 10 minutes it polls the feeds in `newsroom/config.yaml` plus the TASE offerings API.
+1. Every 5 minutes (`poll_minutes`) it polls the feeds in `newsroom/config.yaml` plus the TASE offerings API.
 2. Each new article is linked to companies/sectors (see below). A story is kept if it touches a TASE company
    or sector, **or** its headline is a clear business event (IPO, M&A, a funding round with an amount) even
    with no TASE link - e.g. a foreign IPO. That one is stored with no links and scored lower. Everything else
@@ -15,6 +15,36 @@ emails you when something new appears. Plain Python process, no agents.
    relevant news grouped by sector. No new news = no email.
 4. The first run records what is already in the feeds without emailing.
 
+## The web UI - http://localhost:8765/
+- **News grid**: one row per story with time, title (link), company, sector, event, score and advice. Filter by
+  text, sector, company, event, source, time window and advice; click a column to sort. New rows appear on their
+  own (the page asks every 60 s; the poller adds rows every 5 min) and are highlighted.
+- **Archive**: tick a row's checkbox to archive it. It moves to the *Archive* tab and to its own table
+  (`archived_articles`); untick it there to restore it. Archived news is not re-added when the feeds repeat it.
+- Local only (`127.0.0.1`), no login. Host headers other than localhost are refused and the POST endpoints
+  accept JSON only.
+
+## Advice per story
+Each stored story gets a suggested action (`buy / sell / avoid / watch`), instruments (tickers, ETFs), the
+reasoning, the risks and a confidence. Click the badge in the grid to see it all. Stored in table `advice`.
+- **Rules (default, no setup)**: event type + a small word list set the direction; `data/instruments.yaml` maps
+  companies and sectors to tickers and ETFs (edit it, and verify every symbol before trading). Example:
+  "Nvidia CEO returns" -> bullish -> *consider NVDA + QQQ, XLK*. It only reads wording, so it can miss context
+  (who is the target in a deal, whether the news is already priced in).
+- **Claude (optional)**: put `ANTHROPIC_API_KEY` in `.env` and Claude writes the advice from the headline and the
+  linked companies/sectors (config `advice:`). Capped at `max_llm_per_poll`; any failure falls back to the rules.
+  Roughly a cent per story with the default model; `claude-haiku-5-5` is about 40x cheaper.
+- Informational only, not personal financial advice. Nothing here knows live prices.
+
+## Run it as a service (Windows)
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install_service.ps1     # starts at logon, restarts on crash
+powershell -ExecutionPolicy Bypass -File .\uninstall_service.ps1   # stop and remove (data is kept)
+```
+It is a scheduled task running `run_service.ps1` (poller + web UI in one process). The database and log live in
+`%USERPROFILE%\.newsroom\`, not in the project, because the project sits in OneDrive and a live SQLite file must
+not be synced. `python -m newsroom.main` runs the same thing in a console; `--no-web` polls only.
+
 ## Setup
 ```powershell
 pip install -r requirements.txt
@@ -23,8 +53,6 @@ python -m newsroom.main --test-notify    # sends a test email
 python -m newsroom.main --once --dry-run # one poll, prints the email instead of sending
 python -m newsroom.main                  # run the service
 ```
-Run forever on Windows: Task Scheduler -> trigger "At log on" -> action
-`powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "<path>\run_service.ps1"`.
 
 ## Which companies and sectors
 The company list is **maintained by the project** (table `companies`) - nothing limits the news to it.

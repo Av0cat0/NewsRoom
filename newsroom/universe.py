@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 _NIQQUD = re.compile(r"[֑-ׇ]")
-_PUNCT = re.compile(r"[-–—_/.,:;()\[\]|!?*]+")
+_PUNCT = re.compile(r"[-–—־_/.,:;()\[\]|!?*]+")  # incl. the Hebrew maqaf
 _QUOTES = ("״", "׳", '"', "'", "’", "‘", "“", "”", "`")
 _HEB = "א-ת"
 

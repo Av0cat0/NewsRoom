@@ -1,6 +1,25 @@
-poll_minutes: 10
+poll_minutes: 5
 timezone: Asia/Jerusalem
-db_path: newsroom.db
+# The database lives outside the project folder (which is in OneDrive; a live SQLite file must not be synced)
+# %VARS% are expanded; a relative path is relative to the project.
+db_path: "%USERPROFILE%/.newsroom/newsroom.db"
+log_path: "%USERPROFILE%/.newsroom/newsroom.log"
+
+# The web UI (grid + archive). Local only by default; open http://localhost:8765/
+web:
+  enabled: true
+  host: 127.0.0.1
+  port: 8765
+  refresh_seconds: 60      # how often an open page asks for new rows (the poller itself runs every poll_minutes)
+
+# Suggested actions shown per news item. Rule-based always; if ANTHROPIC_API_KEY is set, Claude writes them
+# instead (rules stay as the fallback). max_llm_per_poll caps API calls per poll.
+advice:
+  enabled: true
+  llm: auto                # auto | off
+  model: claude-opus-5-5   # claude-haiku-5-5 is ~40x cheaper per call; compare quality before switching
+  max_llm_per_poll: 25
+  instruments_yaml: data/instruments.yaml
 universe_csv: data/universe.csv    # TASE-listed companies (edit/extend freely)
 sectors_yaml: data/sectors.yaml    # sector keywords + macro rules for indirect links
 bootstrap_silent: true     # first run records existing articles without emailing them

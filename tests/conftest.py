@@ -22,6 +22,12 @@ def make_article(title, summary="", minutes_ago=1, source="t", url=None, credibi
     return Article(source, title, url or f"https://x/{abs(hash(title))}", pub, summary, credibility, **kw)
 
 
+@pytest.fixture(autouse=True)
+def _no_real_llm(monkeypatch):
+    """Tests must never call the Anthropic API, whatever the developer's environment holds."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+
 @pytest.fixture()
 def cfg():
     return load_config()

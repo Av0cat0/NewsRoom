@@ -1,4 +1,5 @@
 from __future__ import annotations
+import json
 import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -44,6 +45,19 @@ CREATE INDEX IF NOT EXISTS ix_cn_uid ON company_news(uid);
 CREATE INDEX IF NOT EXISTS ix_cn_time ON company_news(published);
 CREATE INDEX IF NOT EXISTS ix_as_sector ON article_sectors(sector_id);
 
+-- News the user has dealt with in the web UI. A snapshot, so the archive grid needs nothing else; the row in
+-- `articles` stays (it is what stops the poller treating the story as new again).
+CREATE TABLE IF NOT EXISTS archived_articles(
+  uid TEXT PRIMARY KEY, archived_at TEXT, title TEXT, url TEXT, source TEXT, published TEXT,
+  event_type TEXT, score REAL, companies TEXT, sectors TEXT    -- companies/sectors: JSON [{name, relation}]
+);
+-- Suggested action per article (rules or LLM), shown in the web grid.
+CREATE TABLE IF NOT EXISTS advice(
+  uid TEXT PRIMARY KEY, action TEXT, direction TEXT, headline TEXT, instruments TEXT,  -- instruments: JSON list
+  rationale TEXT, risks TEXT, horizon TEXT, confidence REAL, source TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+
 -- One row per (article, company-or-sector) for analysis: SELECT * FROM v_news_entities WHERE ...
 CREATE VIEW IF NOT EXISTS v_news_entities AS
 SELECT a.uid, COALESCE(a.published, a.fetched_at) AS news_time, a.source, a.title, a.url, a.event_type, a.score,
@@ -68,8 +82,11 @@ def _now() -> str:
 
 class Store:
     def __init__(self, path: str):
-        self.db = sqlite3.connect(path)
+        # The poller thread and the web server each use a Store; WAL lets them read while the other writes.
+        self.db = sqlite3.connect(path, check_same_thread=False, timeout=10)
         self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA busy_timeout=10000")
         cols = [r["name"] for r in self.db.execute("PRAGMA table_info(articles)")]
         if cols and "relevant" not in cols:  # pre-linking schema: keep the old rows, start a fresh table
             self.db.execute("ALTER TABLE articles RENAME TO articles_v1")
@@ -200,11 +217,96 @@ class Store:
             chunk = uids[i:i + 500]
             marks = ",".join("?" * len(chunk))
             for r in self.db.execute(
-                    f"SELECT x.uid, c.name_en AS name, x.relation, x.reason FROM article_companies x "
+                    f"SELECT x.uid, c.id AS id, c.name_en AS name, x.relation, x.reason FROM article_companies x "
                     f"JOIN companies c ON c.id=x.company_id WHERE x.uid IN ({marks}) ORDER BY x.relation, c.name_en", chunk):
                 out[r["uid"]]["companies"].append(dict(r))
             for r in self.db.execute(
-                    f"SELECT x.uid, s.name_en AS name, x.relation, x.reason FROM article_sectors x "
+                    f"SELECT x.uid, s.id AS id, s.name_en AS name, x.relation, x.reason FROM article_sectors x "
                     f"JOIN sectors s ON s.id=x.sector_id WHERE x.uid IN ({marks}) ORDER BY x.relation, s.name_en", chunk):
                 out[r["uid"]]["sectors"].append(dict(r))
         return out
+
+    # ---- web UI: grid, archive, advice -------------------------------------------------------
+    def _decorate(self, rows: list[sqlite3.Row]) -> list[dict]:
+        uids = [r["uid"] for r in rows]
+        ents, adv = self.entities(uids), self.advice_for(uids)
+        out = []
+        for r in rows:
+            d = dict(r)
+            e = ents.get(r["uid"], {"companies": [], "sectors": []})
+            d["companies"] = [{"name": c["name"], "relation": c["relation"]} for c in e["companies"]]
+            d["sectors"] = [{"name": s["name"], "relation": s["relation"]} for s in e["sectors"]]
+            d["advice"] = adv.get(r["uid"])
+            out.append(d)
+        return out
+
+    def grid_rows(self, days: float = 7, include_noise: bool = False, limit: int = 5000) -> list[dict]:
+        """Active news for the web grid: everything not archived, newest first."""
+        since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        rows = self.db.execute(
+            "SELECT uid, title, url, source, published, fetched_at, event_type, score, relevant FROM articles "
+            "WHERE COALESCE(published, fetched_at) >= ? AND (relevant=1 OR ?) "
+            "AND uid NOT IN (SELECT uid FROM archived_articles) "
+            "ORDER BY COALESCE(published, fetched_at) DESC LIMIT ?", (since, 1 if include_noise else 0, limit)).fetchall()
+        return self._decorate(rows)
+
+    def archive(self, uid: str) -> bool:
+        a = self.db.execute("SELECT * FROM articles WHERE uid=?", (uid,)).fetchone()
+        if a is None:
+            return False
+        e = self.entities([uid])[uid]
+        pick = lambda items: json.dumps([{"name": i["name"], "relation": i["relation"]} for i in items], ensure_ascii=False)
+        self.db.execute(
+            "INSERT OR REPLACE INTO archived_articles VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (uid, _now(), a["title"], a["url"], a["source"], a["published"] or a["fetched_at"], a["event_type"],
+             a["score"], pick(e["companies"]), pick(e["sectors"])))
+        self.db.commit()
+        return True
+
+    def unarchive(self, uid: str) -> bool:
+        cur = self.db.execute("DELETE FROM archived_articles WHERE uid=?", (uid,))
+        self.db.commit()
+        return cur.rowcount > 0
+
+    def archived_rows(self, limit: int = 5000) -> list[dict]:
+        out = []
+        rows = self.db.execute("SELECT * FROM archived_articles ORDER BY archived_at DESC LIMIT ?", (limit,)).fetchall()
+        adv = self.advice_for([r["uid"] for r in rows])
+        for r in rows:
+            d = dict(r)
+            d["companies"], d["sectors"] = json.loads(d["companies"] or "[]"), json.loads(d["sectors"] or "[]")
+            d["advice"] = adv.get(r["uid"])
+            out.append(d)
+        return out
+
+    def save_advice(self, uid: str, adv: dict) -> None:
+        self.db.execute(
+            "INSERT OR REPLACE INTO advice VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (uid, adv["action"], adv["direction"], adv["headline"], json.dumps(adv["instruments"], ensure_ascii=False),
+             adv["rationale"], adv["risks"], adv.get("horizon", ""), adv["confidence"], adv["source"], _now()))
+        self.db.commit()
+
+    def advice_for(self, uids: list[str]) -> dict[str, dict]:
+        out: dict[str, dict] = {}
+        for i in range(0, len(uids), 500):
+            chunk = uids[i:i + 500]
+            for r in self.db.execute(
+                    f"SELECT * FROM advice WHERE uid IN ({','.join('?' * len(chunk))})", chunk):
+                d = dict(r)
+                d["instruments"] = json.loads(d["instruments"] or "[]")
+                out[r["uid"]] = d
+        return out
+
+    def without_advice(self, days: float = 7, limit: int = 200) -> list[sqlite3.Row]:
+        since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        return self.db.execute(
+            "SELECT uid, title, event_type FROM articles WHERE relevant=1 AND COALESCE(published, fetched_at) >= ? "
+            "AND uid NOT IN (SELECT uid FROM advice) ORDER BY score DESC LIMIT ?", (since, limit)).fetchall()
+
+    def set_meta(self, key: str, value: str) -> None:
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", (key, value))
+        self.db.commit()
+
+    def get_meta(self, key: str, default: str = "") -> str:
+        r = self.db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return r["value"] if r else default
