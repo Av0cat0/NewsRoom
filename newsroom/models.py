@@ -39,7 +39,7 @@ class Link:
 class Signal:
     article: Article
     event_type: str
-    score: float
+    score: int          # 1-100, see scoring.normalize_score
     links: list[Link]
     amount_usd: float | None = None
     matched: list[str] = field(default_factory=list)

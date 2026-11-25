@@ -102,12 +102,24 @@ class App:
             self._advise(r["uid"], r["title"], "", r["event_type"] or "general_news", e["companies"], e["sectors"],
                          use_llm=False)
 
+    def _auto_archive(self) -> None:
+        """News older than auto_archive_hours moves to the archive, unless it is highlighted."""
+        hours = self.cfg.get("auto_archive_hours", 48)
+        try:
+            moved = self.store.auto_archive(hours)
+        except Exception:  # noqa: BLE001 - housekeeping must never stop a poll
+            log.exception("Auto-archive failed")
+            return
+        if moved:
+            log.info("Auto-archived %d item(s) older than %s h.", moved, hours)
+
     def run_cycle(self, dry_run: bool = False) -> int:
         """One poll. Emails (new items + 24h report) only if this poll found new relevant news."""
         cfg, store = self.cfg, self.store
+        self._auto_archive()
         bootstrap = store.is_empty() and cfg.get("bootstrap_silent", True)
         fresh_cut = datetime.now(timezone.utc) - timedelta(minutes=cfg.get("fresh_minutes", 20))
-        min_score = cfg.get("email_min_score", 25)
+        min_score = cfg.get("email_min_score", 17)
 
         articles = fetch_all(cfg)
         if bootstrap:

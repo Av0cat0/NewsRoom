@@ -1,25 +1,4 @@
-import pytest
-
-import newsroom.main as main_mod
-from newsroom.web import create_app
-
-from conftest import make_article as art
-
-
-@pytest.fixture()
-def client(app, monkeypatch):
-    monkeypatch.setattr(main_mod, "fetch_all", lambda cfg: [art("seed", minutes_ago=500)])
-    app.run_cycle()
-    return create_app(app.store, app.cfg).test_client()
-
-
-def fill(app, monkeypatch, *articles):
-    monkeypatch.setattr(main_mod, "fetch_all", lambda cfg: list(articles))
-    app.run_cycle()
-
-
-def uids(client, url="/api/news"):
-    return [r["uid"] for r in client.get(url).get_json()["rows"]]
+from conftest import fill, make_article as art, uids
 
 
 def test_index_page_is_served(client):

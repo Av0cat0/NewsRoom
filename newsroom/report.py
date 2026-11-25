@@ -12,6 +12,11 @@ LABELS = {
 }
 
 
+def _pts(r) -> int:
+    """Score on the 1-100 scale (databases from before it store a REAL, so round)."""
+    return round(r["score"] or 0)
+
+
 def _money(v):
     if not v:
         return ""
@@ -67,12 +72,12 @@ def build_update(new_rows, report_rows, ents: dict, report_hours: int = 24) -> t
         comp, sect = _tags(e)
         label, amt = LABELS.get(r["event_type"], r["event_type"]), _money(r["amount_usd"])
         extra = f" (+{len(others)} more outlet{'s' if len(others) > 1 else ''})" if others else ""
-        text += [f"[{label}] {r['title']}{extra}", f"  score {r['score']} | {r['source']}" + (f" | {amt}" if amt else ""),
+        text += [f"[{label}] {r['title']}{extra}", f"  score {_pts(r)}/100 | {r['source']}" + (f" | {amt}" if amt else ""),
                  f"  Companies: {comp or '-'}", f"  Sectors: {sect or '-'}", *[f"  ~ {w}" for w in _why_lines(e)],
                  f"  {r['url']}", ""]
         body.append(
             f"<div style='margin:0 0 14px'><b>[{label}]</b> <a href='{html.escape(r['url'])}'>{html.escape(r['title'])}</a>"
-            f"{html.escape(extra)}<br><small>score {r['score']} &middot; {html.escape(r['source'])}"
+            f"{html.escape(extra)}<br><small>score {_pts(r)}/100 &middot; {html.escape(r['source'])}"
             f"{' &middot; ' + amt if amt else ''}<br>Companies: {html.escape(comp or '-')}<br>Sectors: {html.escape(sect or '-')}"
             + "".join(f"<br><i>{html.escape(w)}</i>" for w in _why_lines(e)) + "</small></div>")
 
@@ -93,8 +98,8 @@ def build_update(new_rows, report_rows, ents: dict, report_hours: int = 24) -> t
             comp, _sect = _tags(ents[r["uid"]])
             label = LABELS.get(r["event_type"], r["event_type"])
             extra = f" +{len(others)}" if others else ""
-            text.append(f"- [{label} {r['score']}] {r['title']}{extra}" + (f"  <{comp}>" if comp else "") + f"\n  {r['url']}")
-            body.append(f"<li><b>{label}</b> ({r['score']}) <a href='{html.escape(r['url'])}'>{html.escape(r['title'])}</a>"
+            text.append(f"- [{label} {_pts(r)}] {r['title']}{extra}" + (f"  <{comp}>" if comp else "") + f"\n  {r['url']}")
+            body.append(f"<li><b>{label}</b> ({_pts(r)}) <a href='{html.escape(r['url'])}'>{html.escape(r['title'])}</a>"
                         f"{html.escape(extra)}" + (f" <small>- {html.escape(comp)}</small>" if comp else "") + "</li>")
         text.append("")
         body.append("</ul>")

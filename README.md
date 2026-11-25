@@ -16,13 +16,37 @@ action per story, and emails you when something new appears. One plain Python pr
 4. The first run records what is already in the feeds without emailing.
 
 ## The web UI - http://localhost:8765/
-- **News grid**: one row per story with time, title (link), company, sector, event, score and advice. Filter by
-  text, sector, company, event, source, time window and advice; click a column to sort. New rows appear on their
-  own (the page asks every 60 s; the poller adds rows every 5 min) and are highlighted.
+- **News grid**: one row per story with time, title (link), company, sector, event, score (1-100) and advice.
+  Filter by text, sector, company, event, source, time window and advice; click a column to sort. New rows
+  appear on their own (the page asks every 60 s; the poller adds rows every 5 min) and are marked.
 - **Archive**: tick a row's checkbox to archive it. It moves to the *Archive* tab and to its own table
   (`archived_articles`); untick it there to restore it. Archived news is not re-added when the feeds repeat it.
+- **Automatic archive**: every poll moves news older than 48 h (`auto_archive_hours`, by publish time) to the
+  archive. Filtered-out items are not archived, they just age out of view.
+- **Highlight**: click the star on a row. It moves to the *Highlighted* grid on the side and stays there past
+  48 h. Click the star again to release it: if it is older than 48 h it goes straight to the archive, else back
+  to the news grid. Highlighting an archived row, or restoring one that is older than 48 h, puts it in the
+  side grid (anywhere else the automatic archive would take it straight back).
+- **Summarize** button on every row (all three grids): a summary of at most 110 words, kept after the first click.
 - Local only (`127.0.0.1`), no login. Host headers other than localhost are refused and the POST endpoints
   accept JSON only.
+
+## Summaries (at most 110 words)
+The button reads the article page (public `http(s)` only), falling back to the feed's own excerpt, and summarizes
+that text; with neither it says there is nothing to summarize rather than guess from the headline. It uses the
+page's own `<p>` text or its JSON-LD `articleBody`, and does not try to get past sites that refuse automated
+readers. Checked on the live feeds: Globes, Geektime, Ynet and Techtime work; Israel Hayom and Times of Israel
+answer 403, Maya is a bot-protected app, and everything that reaches us through Google News (Calcalist, JPost,
+TheMarker) links to a redirect page with no article text. At the time of writing that is roughly 1 row in 5 that
+can be summarized; the feed excerpt kept with each new row (`articles.body`) fills in where a feed carries one.
+- **With `ANTHROPIC_API_KEY`**: Claude writes it (config `summarize.model`, default `claude-haiku-5-5`).
+- **Without**: the article's opening sentences, labelled as such.
+- **The limit** is enforced in code, not left to the model: the prompt asks for 88 words, the answer is counted,
+  an overshoot is retried once with its word count fed back, and anything still too long is trimmed at a sentence
+  end. A summary object cannot even be built above 110 words (`newsroom/summarize.py`).
+- `.claude/skills/adding-summarize-button/` is the Claude Code skill for changing this feature; its checker
+  runs against hostile input and against the stored summaries:
+  `python .claude/skills/adding-summarize-button/scripts/check_words.py [--self-test]`.
 
 ## Advice per story
 Each stored story gets a suggested action (`buy / sell / avoid / watch`), instruments (tickers, ETFs), the
@@ -76,7 +100,9 @@ The company list is **maintained by the project** (table `companies`) - nothing 
 
 ## The database (`newsroom.db`)
 `articles`, `companies`, `sectors`, `company_aliases`, `article_companies`, `article_sectors`, `company_news`,
-and a view that flattens everything for analysis.
+`archived_articles` (with `reason` = manual or auto), `highlights`, `advice`, `summaries`, and a view that
+flattens everything for analysis. Scores are whole numbers from 1 to 100: a story's share of the highest score
+the weights allow. A database from before that scale is converted once, on first start.
 
 `company_news` has one row per company per article (an article about 3 companies gives 3 rows; a company in
 2 articles gives 2 rows), with the article title/url/time, event type, score and the direct/indirect link:
@@ -94,7 +120,8 @@ FROM v_news_entities WHERE entity_type='sector' AND news_time > date('now','-7 d
 ```
 
 ## Tuning (`newsroom/config.yaml`)
-- `email_min_score`: score an item needs to *trigger* an email (25 by default). Everything linked is still
+- `email_min_score`: score (1-100) an item needs to *trigger* an email (17 by default, which is what 25 was on
+  the old 0-150 scale). Everything linked is still
   stored and appears in the 24h report. Set `0` to be emailed for any linked news (noisy on general sites).
 - `fresh_minutes`, `report_hours`, `poll_minutes`, `event_weights`, `watchlist` (score boost only, not a filter),
   optional `quiet_hours`, and the `sources` list. Sites that block plain clients are read via Google News RSS.

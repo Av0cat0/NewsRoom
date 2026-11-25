@@ -28,10 +28,20 @@ bootstrap_silent: true     # first run records existing articles without emailin
 # within fresh_minutes (slack on top of the 10-min poll for feed lag). Every email also carries a 24h report.
 fresh_minutes: 20
 report_hours: 24
+# Scores run from 1 to 100 (a story's share of the highest score the weights allow).
 # Minimum score for an item to TRIGGER an email. Everything linked to a TASE company/sector is still saved
 # in the DB and shown in the 24h report. 0 = any linked news triggers an email (noisy on general news sites).
-# Reference: general news with a direct link ~35, indirect/macro-only link ~18, exits/IPOs 90+.
-email_min_score: 25
+# Reference: general news with a direct link ~23, indirect/macro-only link ~12, exits/IPOs 60-100.
+email_min_score: 17
+
+# News older than this many hours is archived automatically (by publish time), unless it is highlighted.
+auto_archive_hours: 48
+
+# The Summarize button on each news row. Always at most 110 words (fixed in newsroom/summarize.py).
+# Claude writes it when ANTHROPIC_API_KEY is set; otherwise the article's opening sentences are used.
+summarize:
+  llm: auto                # auto | off
+  model: claude-haiku-5-5  # a summary is short and simple, so the cheap model is enough
 # quiet_hours: {start: 23, end: 7}   # uncomment to hold emails overnight (they go out together in the morning)
 
 # Multipliers per event type (tune to your strategy, e.g. raise distress for turnaround investing)

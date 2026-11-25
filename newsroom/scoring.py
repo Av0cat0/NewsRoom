@@ -6,6 +6,14 @@ from .classify import classify, extract_amount_usd
 from .models import Article, Link, Signal
 
 GENERAL_WEIGHT = 30  # linked to a TASE company/sector but no specific event pattern matched
+# The product of weights below is capped at 150 (the scale the project started with). Stored and shown
+# scores are that raw value as a share of the ceiling, on a 1-100 scale.
+RAW_CEILING = 150.0
+
+
+def normalize_score(raw: float) -> int:
+    """Map a raw score onto 1-100. Linear, so a story's score never depends on the other stories."""
+    return max(1, min(100, round(raw / RAW_CEILING * 100)))
 
 
 def _amount_factor(amount: float | None) -> float:
@@ -64,4 +72,4 @@ def build_signal(a: Article, cfg: dict, links: list[Link]) -> Signal | None:
     ev_mult = cfg.get("event_weights", {}).get(etype, 1.0)
 
     score = base * ev_mult * _amount_factor(amount) * a.credibility * _recency_factor(a.published) * boost
-    return Signal(a, etype, round(min(score, 150), 1), links, amount, matched, watch_hits, why)
+    return Signal(a, etype, normalize_score(score), links, amount, matched, watch_hits, why)

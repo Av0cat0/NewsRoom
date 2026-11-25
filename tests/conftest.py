@@ -41,3 +41,25 @@ def app(tmp_path, cfg):
 @pytest.fixture()
 def signal(app):
     return app.evaluate
+
+
+# ---- helpers for the web tests -----------------------------------------------------------------
+@pytest.fixture()
+def client(app, monkeypatch):
+    """A test client on an app that has already run its (silent) first poll."""
+    import newsroom.main as main_mod
+    from newsroom.web import create_app
+    monkeypatch.setattr(main_mod, "fetch_all", lambda cfg: [make_article("seed", minutes_ago=500)])
+    app.run_cycle()
+    return create_app(app.store, app.cfg).test_client()
+
+
+def fill(app, monkeypatch, *articles):
+    """Run one poll that finds exactly these articles."""
+    import newsroom.main as main_mod
+    monkeypatch.setattr(main_mod, "fetch_all", lambda cfg: list(articles))
+    app.run_cycle()
+
+
+def uids(client, url="/api/news"):
+    return [r["uid"] for r in client.get(url).get_json()["rows"]]

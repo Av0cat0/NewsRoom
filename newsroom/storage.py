@@ -5,6 +5,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 
 from .models import Article, Signal
+from .scoring import RAW_CEILING
 from .universe import Company, Universe, infer_sector, norm, split_aliases
 
 SCHEMA = """
@@ -20,10 +21,11 @@ CREATE TABLE IF NOT EXISTS company_aliases(
 );
 CREATE TABLE IF NOT EXISTS articles(
   uid TEXT PRIMARY KEY, source TEXT, title TEXT, url TEXT, published TEXT, fetched_at TEXT,
-  event_type TEXT, score REAL, amount_usd REAL, why TEXT,
+  event_type TEXT, score INTEGER, amount_usd REAL, why TEXT,   -- score: 1-100
   relevant INTEGER DEFAULT 0,      -- linked to at least one TASE company or sector
   pending_email INTEGER DEFAULT 0, -- fresh + above threshold, waiting to be mailed
-  emailed_at TEXT
+  emailed_at TEXT,
+  body TEXT                        -- the feed's own excerpt, the fallback text for a summary
 );
 CREATE INDEX IF NOT EXISTS ix_articles_fetched ON articles(fetched_at);
 CREATE TABLE IF NOT EXISTS article_companies(
@@ -38,18 +40,26 @@ CREATE INDEX IF NOT EXISTS ix_ac_company ON article_companies(company_id);
 CREATE TABLE IF NOT EXISTS company_news(
   company_id TEXT, company_name TEXT, sector_id TEXT, uid TEXT,
   relation TEXT, reason TEXT,
-  title TEXT, url TEXT, source TEXT, published TEXT, event_type TEXT, score REAL,
+  title TEXT, url TEXT, source TEXT, published TEXT, event_type TEXT, score INTEGER,
   PRIMARY KEY(company_id, uid)
 );
 CREATE INDEX IF NOT EXISTS ix_cn_uid ON company_news(uid);
 CREATE INDEX IF NOT EXISTS ix_cn_time ON company_news(published);
 CREATE INDEX IF NOT EXISTS ix_as_sector ON article_sectors(sector_id);
 
--- News the user has dealt with in the web UI. A snapshot, so the archive grid needs nothing else; the row in
--- `articles` stays (it is what stops the poller treating the story as new again).
+-- Archived news: ticked by the user ('manual') or older than auto_archive_hours ('auto'). A snapshot, so the
+-- archive grid needs nothing else; the row in `articles` stays (it is what stops the poller treating the
+-- story as new again).
 CREATE TABLE IF NOT EXISTS archived_articles(
   uid TEXT PRIMARY KEY, archived_at TEXT, title TEXT, url TEXT, source TEXT, published TEXT,
-  event_type TEXT, score REAL, companies TEXT, sectors TEXT    -- companies/sectors: JSON [{name, relation}]
+  event_type TEXT, score INTEGER, companies TEXT, sectors TEXT,   -- companies/sectors: JSON [{name, relation}]
+  reason TEXT
+);
+-- Highlighted news: shown in the side grid and exempt from the automatic archiving until un-highlighted.
+CREATE TABLE IF NOT EXISTS highlights(uid TEXT PRIMARY KEY, highlighted_at TEXT);
+-- Cached summaries (at most summarize.MAX_WORDS words each), one per article.
+CREATE TABLE IF NOT EXISTS summaries(
+  uid TEXT PRIMARY KEY, text TEXT, words INTEGER, source TEXT, basis TEXT, created_at TEXT
 );
 -- Suggested action per article (rules or LLM), shown in the web grid.
 CREATE TABLE IF NOT EXISTS advice(
@@ -80,6 +90,10 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _hours_ago(hours: float) -> str:
+    return (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat(timespec="seconds")
+
+
 class Store:
     def __init__(self, path: str):
         # The poller thread and the web server each use a Store; WAL lets them read while the other writes.
@@ -92,7 +106,25 @@ class Store:
             self.db.execute("ALTER TABLE articles RENAME TO articles_v1")
             self.db.execute("DROP INDEX IF EXISTS ix_fetched")
         self.db.executescript(SCHEMA)
+        self._migrate()
         self._backfill_company_news()
+
+    def _add_column(self, table: str, column: str, decl: str) -> None:
+        if column not in [r["name"] for r in self.db.execute(f"PRAGMA table_info({table})")]:
+            self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+
+    def _migrate(self) -> None:
+        """Bring a database made by an older version up to the current schema, keeping its rows."""
+        self._add_column("articles", "body", "TEXT")
+        self._add_column("archived_articles", "reason", "TEXT")
+        if self.get_meta("score_scale") != "100":
+            # Scores used to be raw (0-150). Convert once; new rows are written on 1-100 already.
+            for table in ("articles", "company_news", "archived_articles"):
+                self.db.execute(
+                    f"UPDATE {table} SET score = MAX(1, MIN(100, CAST(ROUND(score * 100.0 / ?) AS INTEGER))) "
+                    "WHERE score IS NOT NULL", (RAW_CEILING,))
+            self.set_meta("score_scale", "100")      # commits with the updates
+        self.db.commit()
 
     _COMPANY_NEWS_SQL = (
         "INSERT OR IGNORE INTO company_news(company_id,company_name,sector_id,uid,relation,reason,"
@@ -160,11 +192,11 @@ class Store:
 
     def save(self, a: Article, sig: Signal | None, pending: bool = False) -> None:
         self.db.execute(
-            "INSERT OR IGNORE INTO articles(uid,source,title,url,published,fetched_at,event_type,score,amount_usd,why,relevant,pending_email) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT OR IGNORE INTO articles(uid,source,title,url,published,fetched_at,event_type,score,amount_usd,why,relevant,"
+            "pending_email,body) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (a.uid, a.source, a.title, a.url, a.published.isoformat() if a.published else None, _now(),
              sig.event_type if sig else None, sig.score if sig else None, sig.amount_usd if sig else None,
-             sig.why if sig else None, 1 if sig else 0, 1 if pending else 0))
+             sig.why if sig else None, 1 if sig else 0, 1 if pending else 0, a.summary or None))
         if sig:
             for l in sig.links:
                 table, col = ("article_companies", "company_id") if l.kind == "company" else ("article_sectors", "sector_id")
@@ -226,57 +258,139 @@ class Store:
                 out[r["uid"]]["sectors"].append(dict(r))
         return out
 
-    # ---- web UI: grid, archive, advice -------------------------------------------------------
+    # ---- web UI: grid, highlights, archive, advice, summaries ---------------------------------
+    @staticmethod
+    def _whole(d: dict) -> dict:
+        if d.get("score") is not None:
+            d["score"] = int(round(d["score"]))     # databases from before the 1-100 scale store REAL
+        return d
+
     def _decorate(self, rows: list[sqlite3.Row]) -> list[dict]:
         uids = [r["uid"] for r in rows]
-        ents, adv = self.entities(uids), self.advice_for(uids)
+        ents, adv, summ = self.entities(uids), self.advice_for(uids), self.summaries_for(uids)
         out = []
         for r in rows:
-            d = dict(r)
+            d = self._whole(dict(r))
             e = ents.get(r["uid"], {"companies": [], "sectors": []})
             d["companies"] = [{"name": c["name"], "relation": c["relation"]} for c in e["companies"]]
             d["sectors"] = [{"name": s["name"], "relation": s["relation"]} for s in e["sectors"]]
             d["advice"] = adv.get(r["uid"])
+            d["summary"] = summ.get(r["uid"])
             out.append(d)
         return out
 
     def grid_rows(self, days: float = 7, include_noise: bool = False, limit: int = 5000) -> list[dict]:
-        """Active news for the web grid: everything not archived, newest first."""
+        """The main grid: news that is neither archived nor highlighted, newest first."""
         since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
         rows = self.db.execute(
             "SELECT uid, title, url, source, published, fetched_at, event_type, score, relevant FROM articles "
             "WHERE COALESCE(published, fetched_at) >= ? AND (relevant=1 OR ?) "
-            "AND uid NOT IN (SELECT uid FROM archived_articles) "
+            "AND uid NOT IN (SELECT uid FROM archived_articles) AND uid NOT IN (SELECT uid FROM highlights) "
             "ORDER BY COALESCE(published, fetched_at) DESC LIMIT ?", (since, 1 if include_noise else 0, limit)).fetchall()
         return self._decorate(rows)
 
-    def archive(self, uid: str) -> bool:
+    def highlighted_rows(self, limit: int = 1000) -> list[dict]:
+        """The side grid: highlighted news, most recently highlighted first, whatever its age."""
+        rows = self.db.execute(
+            "SELECT a.uid, a.title, a.url, a.source, a.published, a.fetched_at, a.event_type, a.score, a.relevant, "
+            "h.highlighted_at FROM highlights h JOIN articles a ON a.uid=h.uid "
+            "ORDER BY h.highlighted_at DESC LIMIT ?", (limit,)).fetchall()
+        return self._decorate(rows)
+
+    # A news item is in exactly one place: the main grid, the highlights grid or the archive.
+    def _older_than(self, uid: str, hours: float, relevant_only: bool = False) -> bool:
+        r = self.db.execute("SELECT COALESCE(published, fetched_at) AS t, relevant FROM articles WHERE uid=?", (uid,)).fetchone()
+        return r is not None and (r["relevant"] == 1 or not relevant_only) and r["t"] < _hours_ago(hours)
+
+    def _archive_row(self, uid: str, reason: str) -> bool:
         a = self.db.execute("SELECT * FROM articles WHERE uid=?", (uid,)).fetchone()
         if a is None:
             return False
         e = self.entities([uid])[uid]
         pick = lambda items: json.dumps([{"name": i["name"], "relation": i["relation"]} for i in items], ensure_ascii=False)
         self.db.execute(
-            "INSERT OR REPLACE INTO archived_articles VALUES(?,?,?,?,?,?,?,?,?,?)",
+            "INSERT OR REPLACE INTO archived_articles(uid,archived_at,title,url,source,published,event_type,score,"
+            "companies,sectors,reason) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
             (uid, _now(), a["title"], a["url"], a["source"], a["published"] or a["fetched_at"], a["event_type"],
-             a["score"], pick(e["companies"]), pick(e["sectors"])))
+             a["score"], pick(e["companies"]), pick(e["sectors"]), reason))
+        self.db.execute("DELETE FROM highlights WHERE uid=?", (uid,))
+        return True
+
+    def archive(self, uid: str, reason: str = "manual") -> bool:
+        ok = self._archive_row(uid, reason)
+        self.db.commit()
+        return ok
+
+    def auto_archive(self, hours: float) -> int:
+        """Archive relevant news older than `hours`, except what is highlighted. Returns how many moved."""
+        uids = [r["uid"] for r in self.db.execute(
+            "SELECT uid FROM articles WHERE relevant=1 AND COALESCE(published, fetched_at) < ? "
+            "AND uid NOT IN (SELECT uid FROM archived_articles) AND uid NOT IN (SELECT uid FROM highlights)",
+            (_hours_ago(hours),))]
+        for uid in uids:
+            self._archive_row(uid, "auto")
+        self.db.commit()
+        return len(uids)
+
+    def unarchive(self, uid: str, hours: float) -> str | None:
+        """Take news out of the archive. Returns where it went: 'news', or 'highlights' when it is older than
+        `hours` (the automatic archiving would take it straight back otherwise); None if it was not archived."""
+        if self.db.execute("DELETE FROM archived_articles WHERE uid=?", (uid,)).rowcount == 0:
+            self.db.commit()
+            return None
+        dest = "highlights" if self._older_than(uid, hours) else "news"
+        if dest == "highlights":
+            self.db.execute("INSERT OR REPLACE INTO highlights VALUES(?,?)", (uid, _now()))
+        self.db.commit()
+        return dest
+
+    def highlight(self, uid: str) -> bool:
+        if self.db.execute("SELECT 1 FROM articles WHERE uid=?", (uid,)).fetchone() is None:
+            return False
+        self.db.execute("DELETE FROM archived_articles WHERE uid=?", (uid,))
+        self.db.execute("INSERT OR REPLACE INTO highlights VALUES(?,?)", (uid, _now()))
         self.db.commit()
         return True
 
-    def unarchive(self, uid: str) -> bool:
-        cur = self.db.execute("DELETE FROM archived_articles WHERE uid=?", (uid,))
+    def unhighlight(self, uid: str, hours: float) -> str | None:
+        """Remove a highlight. Returns where the news went: 'archive' if it is older than `hours` (it is no longer
+        exempt from the automatic archiving), else 'news'; None if it was not highlighted."""
+        if self.db.execute("DELETE FROM highlights WHERE uid=?", (uid,)).rowcount == 0:
+            self.db.commit()
+            return None
+        dest = "archive" if self._older_than(uid, hours, relevant_only=True) else "news"
+        if dest == "archive":
+            self._archive_row(uid, "auto")
         self.db.commit()
-        return cur.rowcount > 0
+        return dest
 
     def archived_rows(self, limit: int = 5000) -> list[dict]:
         out = []
         rows = self.db.execute("SELECT * FROM archived_articles ORDER BY archived_at DESC LIMIT ?", (limit,)).fetchall()
-        adv = self.advice_for([r["uid"] for r in rows])
+        uids = [r["uid"] for r in rows]
+        adv, summ = self.advice_for(uids), self.summaries_for(uids)
         for r in rows:
-            d = dict(r)
+            d = self._whole(dict(r))
             d["companies"], d["sectors"] = json.loads(d["companies"] or "[]"), json.loads(d["sectors"] or "[]")
-            d["advice"] = adv.get(r["uid"])
+            d["advice"], d["summary"] = adv.get(r["uid"]), summ.get(r["uid"])
             out.append(d)
+        return out
+
+    def article_for_summary(self, uid: str) -> sqlite3.Row | None:
+        return self.db.execute("SELECT uid, title, url, body FROM articles WHERE uid=?", (uid,)).fetchone()
+
+    def save_summary(self, uid: str, text: str, words: int, source: str, basis: str) -> dict:
+        now = _now()
+        self.db.execute("INSERT OR REPLACE INTO summaries VALUES(?,?,?,?,?,?)", (uid, text, words, source, basis, now))
+        self.db.commit()
+        return {"uid": uid, "text": text, "words": words, "source": source, "basis": basis, "created_at": now}
+
+    def summaries_for(self, uids: list[str]) -> dict[str, dict]:
+        out: dict[str, dict] = {}
+        for i in range(0, len(uids), 500):
+            chunk = uids[i:i + 500]
+            for r in self.db.execute(f"SELECT * FROM summaries WHERE uid IN ({','.join('?' * len(chunk))})", chunk):
+                out[r["uid"]] = dict(r)
         return out
 
     def save_advice(self, uid: str, adv: dict) -> None:
