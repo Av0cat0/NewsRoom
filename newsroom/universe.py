@@ -18,6 +18,13 @@ _CONTEXT = re.compile(
               "earnings", "ltd", "inc", "holdings", "group"]))
 
 
+# A company name that is also an everyday word. "טבע" is also "nature", and with a prefix "מטבע" is "coin / currency".
+# It never takes ה or מ as the company's name, is not Teva after words like "שמורת" (reserve), and only counts when the
+# text also talks about the company's business.
+_EVERYDAY = {"טבע": (re.compile(f"(?<![{_HEB}])(?<!שמורת )(?<!רשות )(?<!חוקי )(?<!פגעי )(?<!איתני )(?<!בחיק )(?<!אסון )[ובלש]{{0,2}}טבע(?![{_HEB}])"),
+                     re.compile("תרופ|פארמה|פרמצבט|מניה|מניית|מניות|פיטור|פיטרה|מפטרת|יפוטרו|עובדי|מנכל|נוטרילון|דוחות|אנליסט|שוק ההון|בורסה|fda"))}
+
+
 def norm(text: str, lower: bool = True) -> str:
     """Normalise Hebrew/English text for matching: no niqqud/quotes, punctuation -> space."""
     s = _NIQQUD.sub("", text or "")
@@ -34,6 +41,8 @@ def _is_caps_ticker(alias: str) -> bool:
 
 def _alias_regex(alias: str) -> re.Pattern:
     """Whole-word match. Hebrew aliases tolerate attached prefixes (ה/ב/ל/מ/ו/ש/כ)."""
+    if alias in _EVERYDAY:
+        return _EVERYDAY[alias][0]
     body = re.escape(alias)
     if re.match(f"[{_HEB}]", alias):
         return re.compile(f"(?<![{_HEB}])[והבלמשכ]{{0,2}}{body}(?![{_HEB}])")
@@ -73,7 +82,7 @@ class Universe:
         has_ctx = bool(_CONTEXT.search(low))
         found: dict[str, str] = {}
         for cid, alias, rx, weak, caps in self._pats:
-            if cid in found or (weak and not has_ctx):
+            if cid in found or (weak and not has_ctx) or (alias in _EVERYDAY and not _EVERYDAY[alias][1].search(low)):
                 continue
             if rx.search(cased if caps else low):
                 found[cid] = alias

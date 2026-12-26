@@ -14,6 +14,7 @@ from .classify import classify
 from .extract import accepted, extract_companies
 from .linker import Linker, load_taxonomy
 from .notify import EmailNotifier
+from .portfolio.service import PortfolioService
 from .report import build_update
 from .scoring import build_signal
 from .sources import fetch_all
@@ -206,13 +207,23 @@ def main(argv: list[str] | None = None) -> int:
     sched = BackgroundScheduler(timezone=cfg.get("timezone", "Asia/Jerusalem"))
     sched.add_job(app.run_cycle, "interval", minutes=minutes, next_run_time=datetime.now(),
                   max_instances=1, coalesce=True, id="poll")
+    portfolio = None
+    if (cfg.get("portfolio") or {}).get("enabled", True):
+        portfolio = PortfolioService(str(db_path), cfg)
+        # Its own job in its own thread: slow price sources must not delay the news.
+        sched.add_job(portfolio.refresh, "interval", minutes=(cfg.get("portfolio") or {}).get("refresh_minutes", 15),
+                      next_run_time=datetime.now(), max_instances=1, coalesce=True, id="portfolio")
+        from .portfolio import ibkr
+        if ibkr.configured():          # Interactive Brokers trades, once a day (its reports are updated daily)
+            sched.add_job(ibkr.sync, "interval", args=[portfolio], hours=24, next_run_time=datetime.now(),
+                          max_instances=1, coalesce=True, id="ibkr")
     sched.start()
     log.info("NewsRoom started: polling every %s min. Database: %s", minutes, db_path)
     try:
         web = cfg.get("web") or {}
         if web.get("enabled", True) and not args.no_web:
             from .web import serve
-            serve(cfg, str(db_path))           # blocks; the poller keeps running in its own thread
+            serve(cfg, str(db_path), portfolio)           # blocks; the poller keeps running in its own thread
         else:
             import time
             while True:

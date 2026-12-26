@@ -69,3 +69,11 @@ def test_unknown_issuer_gets_an_inferred_sector(app, signal):
     s = signal(a)
     sector = [l for l in s.links if l.kind == "sector"][0]
     assert sector.id == "real_estate" and "inferred" in sector.reason
+
+
+def test_teva_is_not_nature_or_a_coin(app):
+    for title in ("הדולר כבר שווה 3 מיליון ריאל: קריסת המטבע", "שוק המניות ירד כשהמטבע נחלש", "עגל נגוע בכלבת אותר בשמורת טבע",
+                  "יוצאים לטייל בטבע: 6 מסלולים", "המשתלה מכניסה את הטבע הביתה"):
+        assert ("company", "teva") not in links(app, title), title
+    for title in ("טבע מעלה את מחירי נוטרילון", "הוכרז סכסוך עבודה בטבע, 150 עובדים יפוטרו", "מניית טבע זינקה"):
+        assert ("company", "teva") in links(app, title), title

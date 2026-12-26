@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portfolio - NewsRoom</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E%F0%9F%93%88%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/vendor/gridstack.min.css">
+<link rel="stylesheet" href="/static/portfolio.css">
+</head>
+<body>
+<div class="scrim" id="scrim" hidden></div>
+<nav class="menu" id="menu" aria-label="Menu">
+  <div class="menu-head"><h2>Menu</h2><button class="menu-close" id="menu-close" aria-label="Close menu">×</button></div>
+  <ul class="menu-list">
+    <li><a href="/">📰 NewsRoom</a></li>
+    <li><a href="/portfolio" aria-current="page">📈 Portfolio</a></li>
+  </ul>
+</nav>
+<header>
+  <button class="menu-btn" id="menu-btn" aria-label="Open menu" aria-controls="menu" aria-expanded="false">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="8" cy="13" r="1.5"/></svg>
+  </button>
+  <h1>Portfolio</h1>
+  <div id="status" role="status">Loading…</div>
+</header>
+
+<section class="first" id="first" hidden>
+  <h2>Add your first instrument</h2>
+  <p>Search for a share or a fund you own. A Tel Aviv paper number, a ticker or a name all work.</p>
+  <div id="first-picker"></div>
+  <p class="examples">For example <button type="button" class="link" data-try="604611">604611</button>,
+    <button type="button" class="link" data-try="VOO">VOO</button>, <button type="button" class="link" data-try="Apple">Apple</button> or
+    <button type="button" class="link" data-try="הראל מחקה">הראל מחקה</button></p>
+  <p class="hint" id="catalog-note"></p>
+</section>
+
+<div id="board" hidden>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Period" id="ranges"></div>
+    <label>Compare with <select id="bench"></select></label>
+    <div class="seg" role="group" aria-label="Currency of totals" id="ccys"></div>
+    <span class="grow"></span>
+    <button type="button" class="primary" id="add-instrument">+ Add instrument</button>
+    <button type="button" id="customize" aria-pressed="false">Customize</button>
+  </div>
+  <div class="bar edit" id="editbar" hidden>
+    <span>Drag a widget by its title, or resize it from its edges. Keyboard: focus a title, then arrows move it and Shift+arrows resize it.</span>
+    <span class="grow"></span>
+    <button type="button" id="add-widget">+ Add widget</button>
+    <button type="button" id="reset">Reset layout</button>
+    <button type="button" class="primary" id="done">Done</button>
+  </div>
+  <div id="warnings" class="warnings" hidden></div>
+  <div class="grid-stack" id="grid"></div>
+  <p class="empty" id="no-widgets" hidden>The board is empty. Choose Customize, then Add widget.</p>
+  <p class="disclaimer">Prices come from free public sources and can be delayed or wrong. For information only, not financial advice.</p>
+</div>
+
+<div class="pop" id="help" role="dialog" aria-labelledby="help-title" hidden></div>
+<div class="pop" id="columns" role="dialog" aria-label="Columns" hidden></div>
+<dialog id="dlg"></dialog>
+<dialog id="widgets" aria-labelledby="widgets-title"></dialog>
+<div id="toast" role="status"></div>
+
+<script src="/static/vendor/gridstack-all.js"></script>
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/metric-help.js"></script>
+<script src="/static/portfolio.js"></script>
+</body>
+</html>

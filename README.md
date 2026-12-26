@@ -31,6 +31,48 @@ action per story, and emails you when something new appears. One plain Python pr
 - Local only (`127.0.0.1`), no login. Host headers other than localhost are refused and the POST endpoints
   accept JSON only.
 
+## The portfolio board - http://localhost:8765/portfolio
+Open it from the menu. The first visit asks for your first instrument; after that you get a board of widgets.
+- **Search** by Tel Aviv paper number, ticker, or English/Hebrew name. Suggestions come from a list kept in the database
+  (about 17,000 US and Tel Aviv shares and funds, refreshed weekly), so typing sends nothing out. Anything not in it can be
+  looked up online, or added by hand with your own price.
+- **Currency follows the security**: a paper number is priced in shekels unless the fund itself is priced in a foreign
+  currency; `TEVA` is the New York share in dollars and `629014` is the Tel Aviv one in shekels. Totals switch between ILS and USD,
+  and past values use each day's exchange rate.
+- **Customize**: drag widgets by their title, resize them from the edges, remove them, or pick from all 45 under *Add widget*.
+  The layout is saved in the database. Narrow windows show one column and cannot be rearranged.
+- **`?`** next to every metric and column explains what it is, how to read it and how it is calculated. Texts: `newsroom/static/metric-help.js`.
+- **Buys and sells**: click a holding's name to add, change or delete them.
+
+**Prices** (free, no key, delayed): Yahoo Finance; then Funder.co.il for Israeli funds Yahoo does not have; then TheMarker for the
+last price only. None of these is an official service, so any of them can change or stop: the last good price is then kept and
+the board says so. Only tickers and paper numbers are sent to these sites; quantities, amounts and dates stay in the local database.
+
+**Limits**: looking inside funds uses each fund's ten largest holdings. Israeli funds do not publish theirs, so a US ETF on the
+same index stands in (`data/fund_proxies.yaml`). Valuation, analyst and dividend-date data is patchy for Tel Aviv shares; a gap
+shows as `-`. Beta, correlation and similar measures describe *today's* holdings over the past year.
+
+**Interactive Brokers** (optional, read-only): the board imports your trades from a Flex Query report once a day.
+1. In Client Portal go to *Performance & Reports -> Flex Queries* and create an **Activity Flex Query** (XML) with the *Trades* section,
+   level of detail *Execution*, and at least: Transaction ID, Asset Class, Symbol, ISIN, Listing Exchange, Currency, Buy/Sell,
+   Trade Date, Quantity, Trade Price, IB Commission, IB Commission Currency. Set the period to *Last 365 days*.
+2. Enable *Flex Web Service* there to get a token, and note the query's ID.
+3. Put `IBKR_FLEX_TOKEN` and `IBKR_FLEX_QUERY_ID` in `.env`, then run `python -m newsroom.portfolio.ibkr` once to check.
+
+Only shares and funds are imported; options, currency trades and cancellations are listed in the log instead. It has been
+tested against sample reports only, not a real account. Buys older than the report's period must be added by hand, or
+the sales of those shares are refused.
+
+**Importing trades** from anything else. Sending the same trade twice is safe:
+```powershell
+$trade = @{ source = "ibkr"; rows = @(@{ external_id = "T1"; symbol = "AAPL"; exchange = "NASDAQ"; currency = "USD"; kind = "buy"; date = "2026-01-15"; qty = 3; price = 210.5; fee = 1 }) }
+Invoke-RestMethod http://localhost:8765/api/portfolio/import -Method Post -ContentType application/json -Body ($trade | ConvertTo-Json -Depth 4)
+```
+`isin` or `paper_no` can replace `symbol` + `exchange`. Every row is answered with added, already imported or refused.
+
+Settings are under `portfolio:` in `newsroom/config.yaml`; data is in the `pf_*` tables. Code: `newsroom/portfolio/`. The two libraries
+in `newsroom/static/vendor/` (GridStack, Apache ECharts) are local copies with their licences.
+
 ## Summaries (at most 110 words)
 The button reads the article page (public `http(s)` only), falling back to the feed's own excerpt, and summarizes
 that text; with neither it says there is nothing to summarize rather than guess from the headline. It uses the

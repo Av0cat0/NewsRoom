@@ -23,6 +23,24 @@
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
   header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; padding: 14px 20px 0; }
   h1 { font-size: 20px; margin: 0; }
+  .menu-btn { align-self: center; width: 32px; height: 32px; margin-right: -8px; border: 1px solid transparent; border-radius: 8px;
+    background: transparent; color: var(--ink); cursor: pointer; display: grid; place-items: center; padding: 0; }
+  .menu-btn:hover, .menu-btn[aria-expanded="true"] { background: var(--chip); border-color: var(--line); }
+  .menu-btn svg { width: 18px; height: 18px; fill: currentColor; }
+  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); z-index: 20; }
+  .menu { position: fixed; top: 0; bottom: 0; left: 0; width: min(280px, 85vw); z-index: 21; background: var(--panel);
+    border-right: 1px solid var(--line); box-shadow: 2px 0 12px rgba(0, 0, 0, .18); padding: 14px 16px; overflow-y: auto;
+    transform: translateX(-100%); visibility: hidden; transition: transform .18s ease, visibility 0s .18s; }
+  .menu.open { transform: none; visibility: visible; transition: transform .18s ease; }
+  .menu-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .menu-head h2 { font-size: 15px; margin: 0; }
+  .menu-close { border: 0; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .menu-close:hover { color: var(--ink); background: var(--chip); }
+  .menu-list { list-style: none; margin: 0; padding: 0; }
+  .menu-list a { display: block; padding: 9px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+  .menu-list a:hover { background: var(--chip); }
+  .menu-list a[aria-current="page"] { background: var(--chip); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .menu, .menu.open { transition: none; } }
   #status { color: var(--muted); font-size: 13px; }
   #status b { color: var(--ink); font-weight: 600; }
   .tabs { display: flex; gap: 4px; padding: 10px 20px 0; align-items: flex-end; }
@@ -103,7 +121,18 @@
 </style>
 </head>
 <body>
+<div class="scrim" id="scrim" hidden></div>
+<nav class="menu" id="menu" aria-label="Menu">
+  <div class="menu-head"><h2>Menu</h2><button class="menu-close" id="menu-close" aria-label="Close menu">×</button></div>
+  <ul class="menu-list">
+    <li><a href="/" aria-current="page">📰 NewsRoom</a></li>
+    <li><a href="/portfolio">📈 Portfolio</a></li>
+  </ul>
+</nav>
 <header>
+  <button class="menu-btn" id="menu-btn" aria-label="Open menu" aria-controls="menu" aria-expanded="false">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="8" cy="13" r="1.5"/></svg>
+  </button>
   <h1>NewsRoom</h1>
   <div id="status">Loading…</div>
 </header>
@@ -446,6 +475,16 @@ function setTab(t) {
 }
 $("tab-news").addEventListener("click", () => setTab("news"));
 $("tab-archive").addEventListener("click", () => setTab("archive"));
+
+function setMenu(open) {
+  $("menu").classList.toggle("open", open); $("scrim").hidden = !open;
+  $("menu-btn").setAttribute("aria-expanded", open); $("menu-btn").setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  if (open) $("menu-close").focus(); else $("menu-btn").focus();
+}
+$("menu-btn").addEventListener("click", () => setMenu($("menu-btn").getAttribute("aria-expanded") !== "true"));
+$("menu-close").addEventListener("click", () => setMenu(false));
+$("scrim").addEventListener("click", () => setMenu(false));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("menu").classList.contains("open")) setMenu(false); });
 
 async function loop() {
   try { await load(); } catch (e) { $("status").textContent = "Cannot reach the NewsRoom service - retrying…"; }

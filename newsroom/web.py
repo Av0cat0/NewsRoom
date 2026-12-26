@@ -1,5 +1,5 @@
 """The web UI: a filterable news grid, a highlights grid, an archive grid, and a small JSON API. Runs inside the
-service process."""
+service process. The portfolio dashboard (newsroom/portfolio) is added to the same app."""
 from __future__ import annotations
 import logging
 import threading
@@ -9,6 +9,8 @@ from pathlib import Path
 from flask import Flask, abort, jsonify, request, send_file
 
 from . import summarize
+from .portfolio.api import create_blueprint
+from .portfolio.service import PortfolioService
 from .storage import Store
 
 log = logging.getLogger("newsroom.web")
@@ -16,7 +18,8 @@ HERE = Path(__file__).resolve().parent
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"}
 
 
-def create_app(store: Store, cfg: dict, summarizer: summarize.Summarizer | None = None) -> Flask:
+def create_app(store: Store, cfg: dict, summarizer: summarize.Summarizer | None = None,
+               portfolio: PortfolioService | None = None) -> Flask:
     app = Flask(__name__)
     lock = threading.Lock()          # one SQLite connection shared by the request threads
     web = cfg.get("web") or {}
@@ -31,6 +34,9 @@ def create_app(store: Store, cfg: dict, summarizer: summarize.Summarizer | None 
             abort(403)
         if request.method == "POST" and not request.is_json:
             abort(415)
+
+    if portfolio:
+        app.register_blueprint(create_blueprint(portfolio))
 
     @app.get("/")
     def index():
@@ -126,12 +132,12 @@ def create_app(store: Store, cfg: dict, summarizer: summarize.Summarizer | None 
     return app
 
 
-def serve(cfg: dict, db_path: str) -> None:
+def serve(cfg: dict, db_path: str, portfolio: PortfolioService | None = None) -> None:
     from werkzeug.serving import make_server
 
     web = cfg.get("web") or {}
     host, port = web.get("host", "127.0.0.1"), int(web.get("port", 8765))
-    app = create_app(Store(db_path), cfg)
+    app = create_app(Store(db_path), cfg, portfolio=portfolio)
     server = make_server(host, port, app, threaded=True)
     log.info("Web UI: http://%s:%s/", "localhost" if host == "127.0.0.1" else host, port)
     server.serve_forever()

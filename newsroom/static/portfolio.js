@@ -1,0 +1,575 @@
+"use strict";
+/* The portfolio board. Every metric is a widget in WIDGETS; GridStack moves and resizes them, ECharts draws the charts.
+   All text from outside (names, headlines) goes through textContent, in chart tooltips too. */
+const $ = (id) => document.getElementById(id);
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(3)) if (kid != null && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return e;
+}
+let toastTimer;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 3600); }
+async function api(path, body) {
+  const res = await fetch("/api/portfolio/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || "Something went wrong. Try again."); e.known = !!data.error; throw e; }
+  return data;
+}
+const failText = (e) => (e.known ? e.message : "Cannot reach the NewsRoom service. Is it running?");
+const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "#");
+
+// ---- numbers and dates ---------------------------------------------------------------------------------
+const missing = (v) => v == null || !isFinite(v);
+function money(v, ccy, { sign = false, compact = false, digits } = {}) {
+  if (missing(v)) return "-";
+  const big = Math.abs(v) >= 1000;
+  const o = { style: "currency", currency: ccy, currencyDisplay: "narrowSymbol", signDisplay: sign ? "exceptZero" : "auto" };
+  if (compact && Math.abs(v) >= 10000) Object.assign(o, { notation: "compact", maximumFractionDigits: 1 });
+  else { const d = digits ?? (big ? 0 : 2); Object.assign(o, { minimumFractionDigits: Math.min(d, 2), maximumFractionDigits: d }); }
+  try { return new Intl.NumberFormat("en-US", o).format(v); } catch (e) { return v.toFixed(2) + " " + ccy; }
+}
+const price = (v, ccy) => money(v, ccy, { digits: Math.abs(v) < 10 ? 4 : 2 });
+function pct(v, { sign = true, digits = 1 } = {}) {
+  if (missing(v)) return "-";
+  return new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: sign ? "exceptZero" : "negative" }).format(v);
+}
+const num = (v, d = 2) => (missing(v) ? "-" : new Intl.NumberFormat("en-US", { maximumFractionDigits: d }).format(v));
+const day = (iso) => (iso ? new Date(iso.slice(0, 10) + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "-");
+const month = (ym) => new Date(ym + "-15T12:00:00").toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
+const tone = (v) => (missing(v) || Math.abs(v) < 1e-9 ? "" : v > 0 ? "pos" : "neg");
+const signed = (v, text) => el("span", { class: tone(v) }, (tone(v) === "pos" ? "▲ " : tone(v) === "neg" ? "▼ " : "") + text);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const series = (i) => css("--s" + (i + 1));
+
+function mix(a, b, t) {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b);
+  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
+}
+/** Diverging colour: red below, grey at zero, blue above. full = the size at which the colour is strongest. */
+const diverge = (v, full) => mix(css("--mid"), css(v < 0 ? "--down" : "--up"), Math.min(1, Math.abs(v) / full));
+function inkOn(hex) {
+  const l = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4));
+  return .2126 * l[0] + .7152 * l[1] + .0722 * l[2] > .3 ? "#0b0b0b" : "#ffffff";
+}
+
+// ---- state ------------------------------------------------------------------------------------------------
+let D = null, grid = null, editing = false, quiet = false;     // quiet: the board is being filled by code, do not save
+const charts = new Map(), asTable = new Set();
+let sort = { key: "c_value", dir: -1 };
+const M = (v, o) => money(v, D.ccy, o);
+const rangeName = { "1m": "past month", "3m": "past 3 months", "6m": "past 6 months", ytd: "this year", "1y": "past year", "3y": "past 3 years", all: "since start" };
+const benchName = () => D.benches.find((b) => b.key === D.bench).name;
+const enough = (text) => el("p", { class: "empty", text });
+
+// ---- building blocks -----------------------------------------------------------------------------------------
+const big = (text, cls) => el("div", { class: "big " + (cls || ""), text });
+const note = (...t) => el("p", { class: "note" }, ...t);
+function bars(items, { fmt, width, title } = {}) {               // [{name, v}] on one shared baseline, negative values to the left
+  const vals = items.map((i) => i.v), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), span = width || hi - lo || 1, zero = -lo / span * 100;
+  return el("div", { class: "bars" }, items.map((i) => el("div", { class: "b", title: (title ? title(i) : i.name + ": " + fmt(i.v)) },
+    el("span", { class: "n", dir: "auto", text: i.name }),
+    el("span", { class: "t" }, el("i", { class: i.v < 0 ? "neg" : "", style: `width:${Math.abs(i.v) / span * 100}%;left:${i.v < 0 ? zero - Math.abs(i.v) / span * 100 : zero}%` }),
+      lo < 0 ? el("u", { style: `left:${zero}%` }) : null),
+    el("span", { class: "v", text: fmt(i.v) }))));
+}
+function split(items) {                                              // one whole, up to six parts
+  const colour = (i) => (i < 6 ? series(i) : css("--rest"));
+  return [el("div", { class: "split", role: "img", "aria-label": items.map((i) => `${i.name} ${pct(i.pct, { sign: false })}`).join(", ") },
+    items.map((it, i) => el("span", { style: `flex:${it.pct} 1 0;background:${colour(i)};color:${inkOn(colour(i))};${it.pct < .1 ? "padding:0" : ""}`, title: `${it.name}: ${pct(it.pct, { sign: false })}` },
+      it.pct >= .1 ? pct(it.pct, { sign: false, digits: 0 }) : ""))),
+    el("div", { class: "legend" }, items.map((it, i) => el("span", {}, el("i", { style: "background:" + colour(i) }), it.name + (it.pct < .1 ? " " + pct(it.pct, { sign: false }) : ""))))];
+}
+function table(cols, rows, cls) {                                     // cols: [label, isNumber]
+  return el("table", { class: cls || "" }, el("thead", {}, el("tr", {}, cols.map(([l, n]) => el("th", { class: n ? "num" : "", text: l })))),
+    el("tbody", {}, rows.map((r) => el("tr", {}, r.map((c, i) => el("td", { class: cols[i][1] ? "num" : "", dir: cols[i][1] ? false : "auto" }, c))))));
+}
+function tip(head, rows) {                                             // chart tooltip, as DOM so that names stay text
+  return el("div", { class: "tip" }, el("div", { text: head }), rows.map(([color, value, label]) =>
+    el("div", {}, color ? el("i", { style: "background:" + color }) : null, el("b", { text: value + " " }), el("span", { dir: "auto", text: label }))));
+}
+const baseChart = () => ({
+  animation: !matchMedia("(prefers-reduced-motion: reduce)").matches, animationDuration: 250,
+  textStyle: { fontFamily: 'system-ui, "Segoe UI", sans-serif', color: css("--muted") },
+  tooltip: { backgroundColor: css("--panel"), borderColor: css("--line"), textStyle: { color: css("--ink"), fontSize: 12 }, appendTo: "body", extraCssText: "z-index:35" },
+});
+const axisLook = () => ({ axisLine: { lineStyle: { color: css("--axis") } }, axisTick: { show: false }, axisLabel: { color: css("--muted"), hideOverlap: true }, splitLine: { show: false } });
+const valueAxis = (fmt, more) => ({ type: "value", axisLabel: { color: css("--muted"), formatter: fmt }, splitLine: { lineStyle: { color: css("--grid") } }, splitNumber: 4, ...more });
+/** Date labels: day and month for a short span; for a long one, one label at the start of every (few) months. */
+function dateLabels(days) {
+  const look = { color: css("--muted"), hideOverlap: true };
+  if (new Date(days[days.length - 1]) - new Date(days[0]) < 270 * 864e5) return { ...look, formatter: (d) => day(d).slice(0, -5) };
+  const starts = days.map((_, i) => i).filter((i) => i && days[i].slice(0, 7) !== days[i - 1].slice(0, 7)), step = Math.ceil(starts.length / 9), shown = new Set(starts.filter((_, k) => k % step === 0));
+  return { ...look, interval: (i) => shown.has(i), formatter: (d) => month(d.slice(0, 7)) };
+}
+function lines(days, list, { fmt, axisFmt, scale = true, area = false, base, max } = {}) {   // list: [{name, data, color, dim}]
+  const last = days.length - 1;
+  return { ...baseChart(),
+    grid: { left: 8, right: 26, top: list.length > 1 ? 30 : 12, bottom: 4, containLabel: true },
+    legend: list.length > 1 ? { top: 2, left: 6, icon: "roundRect", itemWidth: 14, itemHeight: 3, textStyle: { color: css("--muted") } } : undefined,
+    tooltip: { ...baseChart().tooltip, trigger: "axis", axisPointer: { type: "line", lineStyle: { color: css("--axis") } },
+      formatter: (ps) => tip(day(days[ps[0].dataIndex]), ps.map((p) => [p.color, fmt(p.value), p.seriesName])) },
+    xAxis: { type: "category", data: days, boundaryGap: false, ...axisLook(), axisLabel: dateLabels(days) },
+    yAxis: valueAxis(axisFmt || fmt, { scale, max }),
+    series: list.map((s, i) => ({ name: s.name, type: "line", data: s.data, showSymbol: last < 2, symbolSize: 8, lineStyle: { width: 2, color: s.color }, itemStyle: { color: s.color },
+      areaStyle: area && i === 0 ? { color: s.color, opacity: .1, origin: "auto" } : undefined, z: list.length - i,
+      markLine: base != null && i === 0 ? { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: css("--axis"), type: "solid", width: 1 }, data: [{ yAxis: base }] } : undefined })) };
+}
+function columns(names, list, { fmt, axisFmt } = {}) {                  // list: [{name, data, color}]
+  return { ...baseChart(), grid: { left: 8, right: 10, top: list.length > 1 ? 30 : 12, bottom: 4, containLabel: true },
+    legend: list.length > 1 ? { top: 2, left: 6, icon: "roundRect", itemWidth: 10, itemHeight: 10, textStyle: { color: css("--muted") } } : undefined,
+    tooltip: { ...baseChart().tooltip, trigger: "axis", axisPointer: { type: "shadow", shadowStyle: { opacity: .08 } },
+      formatter: (ps) => tip(names[ps[0].dataIndex], ps.filter((p) => p.value != null).map((p) => [list[p.seriesIndex].color, fmt(p.value), p.seriesName])) },
+    xAxis: { type: "category", data: names, ...axisLook() }, yAxis: valueAxis(axisFmt || fmt),
+    series: list.map((s) => ({ name: s.name, type: "bar", barMaxWidth: 24, barGap: "10%", itemStyle: { color: s.color },
+      data: s.data.map((v) => ({ value: v, itemStyle: { borderRadius: v < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })) })) };
+}
+const thin = (cols, days, rows) => {                                    // a long series as a readable table: month ends and the last day
+  const keep = days.map((d, i) => i).filter((i) => i === days.length - 1 || days.length < 40 || days[i + 1].slice(0, 7) !== days[i].slice(0, 7)).reverse();
+  return table(cols, keep.map((i) => rows(i)));
+};
+
+// ---- the widgets -----------------------------------------------------------------------------------------------
+// draw(body) fills HTML; chart() returns ECharts options (or an element when there is nothing to draw) and table() its numbers.
+// at: place in the starter board [x, y, w, h]; size: [w, h] when added later.
+const P = () => D.performance, A = () => D.allocation, R = () => D.risk, I = () => D.income, H = () => D.headline;
+const recordNote = () => `Needs ${R().needs_days} trading days of history. You have ${R().record_days}.`;
+const windowNote = () => (R().window ? `Today's holdings over ${day(R().window[0])} to ${day(R().window[1])}` : "");
+const leftOut = () => (R().left_out && R().left_out.length ? note("Left out, too little price history: " + R().left_out.join(", ")) : null);
+const noRisk = "Needs at least a month of price history for something you hold.";
+const WIDGETS = {
+  value: { group: "Overview", title: "Total value", at: [0, 0, 3, 2], draw: () => [big(M(H().value)), note(H().cash.total ? `including ${M(H().cash.total)} cash` : `${D.holdings.length} holding${D.holdings.length === 1 ? "" : "s"}`)] },
+  day: { group: "Overview", title: "Latest day", at: [3, 0, 3, 2], draw: () => [big(M(H().day.amount, { sign: true }), tone(H().day.amount)), note(signed(H().day.pct, pct(H().day.pct, { digits: 2 })))] },
+  unrealized: { group: "Overview", title: "Gain on what you hold", at: [6, 0, 3, 2], draw: () => [big(M(H().unrealized.amount, { sign: true }), tone(H().unrealized.amount)), note(signed(H().unrealized.pct, pct(H().unrealized.pct)), " of cost")] },
+  total: { group: "Overview", title: "Total gain", at: [9, 0, 3, 2], draw: () => [big(M(H().total.amount, { sign: true }), tone(H().total.amount)),
+    note(signed(H().total.pct, pct(H().total.pct)), ` · sold ${M(H().total.realized, { sign: true, compact: true })} · dividends ${M(H().total.dividends, { compact: true })}`)] },
+  cash: { group: "Overview", title: "Cash", size: [3, 2], draw: () => [big(M(H().cash.total)), note(H().value ? pct(H().cash.total / H().value, { sign: false }) + " of the total · " : "", el("button", { type: "button", class: "link", onclick: cashDialog }, "Change"))] },
+  cost: { group: "Overview", title: "Cost", size: [3, 2], draw: () => [big(M(H().cost)), note("paid for what you still hold")] },
+  contributions: { group: "Overview", title: "Net money in", size: [3, 2], draw: () => [big(M(H().contributions)), note(`bought ${M(H().bought, { compact: true })} · sold ${M(H().sold, { compact: true })}`)] },
+
+  history: { group: "Performance", title: "Value over time", at: [0, 2, 6, 6], range: true,
+    chart: () => lines(P().days, [{ name: "Value", data: P().value, color: series(0) }, { name: "Money put in", data: P().invested, color: css("--rest") }], { fmt: M, axisFmt: (v) => M(v, { compact: true, digits: 0 }) }),
+    table: () => thin([["Date"], ["Value", 1], ["Money put in", 1]], P().days, (i) => [day(P().days[i]), M(P().value[i]), M(P().invested[i])]) },
+  vsbench: { group: "Performance", title: "Compared with benchmark", at: [6, 2, 6, 6], range: true, sub: () => `start = 100, ${D.ccy}`,
+    chart: () => lines(P().days, [{ name: "You", data: P().index, color: series(0) }, ...(P().bench_index ? [{ name: benchName(), data: P().bench_index, color: series(1) }] : [])], { fmt: (v) => num(v, 1), base: 100 }),
+    table: () => thin([["Date"], ["You", 1], [benchName(), 1]], P().days, (i) => [day(P().days[i]), num(P().index[i], 1), num(P().bench_index && P().bench_index[i], 1)]) },
+  twr: { group: "Performance", title: "Return", at: [0, 8, 3, 2], range: true, draw: () => [big(pct(P().twr), tone(P().twr)), note(P().twr_annual != null ? pct(P().twr_annual) + " per year · " : "", `${benchName()} ${pct(P().bench_return)}`)] },
+  xirr: { group: "Performance", title: "Return on your money", size: [3, 2], range: true, draw: () => (P().xirr == null ? enough(P().length_days < 30 ? "Shown once the period is 30 days or longer." : "Cannot be calculated for this period.") : [big(pct(P().xirr), tone(P().xirr)), note("per year, with your timing")]) },
+  excess: { group: "Performance", title: "Ahead or behind", size: [3, 2], range: true, draw: () => [big(missing(P().excess) ? "-" : pct(P().excess).replace("%", " pts"), tone(P().excess)), note("against " + benchName())] },
+  periods: { group: "Performance", title: "Returns by period", size: [4, 6], draw: () => table([["Period"], ["You", 1], [benchName(), 1]], P().periods.map((p) => [p.label, el("span", { class: tone(p.portfolio), text: pct(p.portfolio) }), pct(p.benchmark)])) },
+  heatmap: { group: "Performance", title: "Monthly returns", size: [7, 4], draw: () => {
+    const m = Object.fromEntries(P().months), ys = [...new Set(P().months.map((x) => x[0].slice(0, 4)))].reverse();
+    return el("table", { class: "heat" }, el("thead", {}, el("tr", {}, el("th"), [...Array(12).keys()].map((i) => el("th", { scope: "col", text: month(`2024-${String(i + 1).padStart(2, "0")}`).slice(0, 3) })))),
+      el("tbody", {}, ys.map((y) => el("tr", {}, el("th", { scope: "row", text: y }), [...Array(12).keys()].map((i) => {
+        const v = m[`${y}-${String(i + 1).padStart(2, "0")}`]; if (v == null) return el("td"); const c = diverge(v, .08);
+        return el("td", { style: `background:${c};color:${inkOn(c)}`, text: pct(v) });
+      })))));
+  } },
+  years: { group: "Performance", title: "Calendar years", size: [5, 5],
+    chart: () => columns(P().years.map((y) => y.year), [{ name: "You", data: P().years.map((y) => y.portfolio), color: series(0) }, { name: benchName(), data: P().years.map((y) => y.benchmark), color: series(1) }], { fmt: (v) => pct(v), axisFmt: (v) => pct(v, { digits: 0, sign: false }) }),
+    table: () => table([["Year"], ["You", 1], [benchName(), 1]], P().years.map((y) => [y.year, pct(y.portfolio), pct(y.benchmark)])) },
+  contribution: { group: "Performance", title: "What made or lost money", size: [5, 5], range: true, draw: () => bars(P().contribution.map((c) => ({ name: c.name, v: c.amount })), { fmt: (v) => M(v, { sign: true, compact: true }) }) },
+  movers: { group: "Performance", title: "Best and worst holdings", size: [5, 5], draw: () => {
+    const part = (label, key) => { const s = D.holdings.filter((h) => h[key] != null).sort((a, b) => b[key] - a[key]); const top = s.length > 6 ? [...s.slice(0, 3), ...s.slice(-3)] : s;
+      return [note(label), bars(top.map((h) => ({ name: h.name, v: h[key] })), { fmt: (v) => pct(v) })]; };
+    return [part("Latest day", "day_pct"), part("Since you bought", "gain_pct")];
+  } },
+  rolling: { group: "Performance", title: "Rolling one-year return", size: [6, 5], chart: () => (P().rolling.length ? lines(P().rolling.map((r) => r[0]), [{ name: "One-year return", data: P().rolling.map((r) => r[1]), color: series(0) }], { fmt: (v) => pct(v), axisFmt: (v) => pct(v, { digits: 0, sign: false }), base: 0 }) : enough("Needs more than a year of history.")),
+    table: () => thin([["Year ending"], ["Return", 1]], P().rolling.map((r) => r[0]), (i) => [day(P().rolling[i][0]), pct(P().rolling[i][1])]) },
+
+  alloc: { group: "Allocation", title: "By holding", at: [0, 13, 4, 6], chart: () => {
+    const hs = D.holdings, top = hs.length > 7 ? hs.slice(0, 6) : hs, rest = hs.slice(top.length);
+    const data = top.map((h, i) => ({ name: h.name, value: h.value, id: h.id, itemStyle: { color: series(i) } }));
+    if (rest.length) data.push({ name: `Other (${rest.length})`, value: rest.reduce((a, h) => a + h.value, 0), itemStyle: { color: css("--rest") } });
+    const total = hs.reduce((a, h) => a + h.value, 0), most = innerWidth < 760 ? 13 : 20,
+      cut = (s) => "\u2068" + (s.length > most ? s.slice(0, most - 1) + "…" : s) + "\u2069";      // isolated, so a Hebrew name does not pull the percentage to its other side
+    return { ...baseChart(), tooltip: { ...baseChart().tooltip, formatter: (p) => tip(pct(p.value / total, { sign: false }), [[p.color, M(p.value), p.name]]) },
+      legend: { orient: "vertical", left: "52%", top: "middle", icon: "roundRect", itemWidth: 10, itemHeight: 10, textStyle: { color: css("--muted") }, formatter: (n) => { const d = data.find((x) => x.name === n); return cut(n) + "  " + pct(d.value / total, { sign: false, digits: 0 }); } },
+      series: [{ type: "pie", radius: ["42%", "70%"], center: ["26%", "50%"], data, label: { show: false }, itemStyle: { borderColor: css("--panel"), borderWidth: 2 }, emphasis: { scaleSize: 4 } }] };
+  }, table: () => table([["Holding"], ["Value", 1], ["Share", 1]], D.holdings.map((h) => [h.name, M(h.value), pct(h.weight, { sign: false })])) },
+  types: { group: "Allocation", title: "Shares and index funds", at: [0, 10, 6, 3], draw: () => split(A().types) },
+  sectors: { group: "Allocation", title: "By sector", at: [4, 13, 4, 6], draw: () => [bars(A().sectors.map((s) => ({ name: s.name, v: s.pct })), { fmt: (v) => pct(v, { sign: false }) }), A().proxied.length ? note("Estimated from a US ETF on the same index: " + A().proxied.join(", ")) : null] },
+  regions: { group: "Allocation", title: "By country or region", size: [4, 5], draw: () => bars(A().regions.map((s) => ({ name: s.name, v: s.pct })), { fmt: (v) => pct(v, { sign: false }) }) },
+  currencies: { group: "Allocation", title: "By currency", size: [4, 2], draw: () => split(A().currencies) },
+  sizes: { group: "Allocation", title: "By company size", size: [4, 4], draw: () => bars(A().sizes.map((s) => ({ name: s.name, v: s.pct })), { fmt: (v) => pct(v, { sign: false }) }) },
+  treemap: { group: "Allocation", title: "Map of holdings", size: [6, 6], sub: () => "size: value · colour: latest day", chart: () => ({ ...baseChart(),
+    tooltip: { ...baseChart().tooltip, formatter: (p) => (p.data && p.data.h ? tip(p.data.h.name, [[null, M(p.data.h.value), "value"], [null, pct(p.data.h.day_pct, { digits: 2 }), "latest day"]]) : null) },
+    series: [{ type: "treemap", roam: false, nodeClick: false, breadcrumb: { show: false }, left: 4, right: 4, top: 4, bottom: 4, itemStyle: { gapWidth: 2, borderWidth: 0 },
+      data: D.holdings.map((h) => { const c = diverge(h.day_pct || 0, .03); return { name: h.symbol || h.name, value: h.value, h, itemStyle: { color: c }, label: { color: inkOn(c), formatter: `${h.symbol || h.name}\n${pct(h.day_pct)}` } }; }) }] }),
+    table: () => table([["Holding"], ["Value", 1], ["Latest day", 1]], D.holdings.map((h) => [h.name, M(h.value), pct(h.day_pct, { digits: 2 })])) },
+  targets: { group: "Allocation", title: "Target mix", size: [6, 6], draw: targetsWidget },
+  lookthrough: { group: "Allocation", title: "Inside your funds", size: [6, 6], draw: () => [
+    A().underlying.length ? bars(A().underlying.map((u) => ({ name: u.name, v: u.pct, via: u.via })), { fmt: (v) => pct(v, { sign: false }), title: (i) => `${i.name}: ${pct(i.v, { sign: false })}, through ${i.via.map((v) => (v === "direct" ? "a direct holding" : v)).join(", ")}` }) : enough("Nothing to look into yet."),
+    A().overlap.length ? [note("Overlap between funds (top ten holdings)"), table([["Fund"], ["Fund"], ["In common", 1]], A().overlap.slice(0, 10).map((o) => [o.a, o.b, pct(o.pct, { sign: false })]))] : null,
+    A().opaque.length ? note("No free list of holdings for: " + A().opaque.join(", ")) : null] },
+  concentration: { group: "Allocation", title: "Concentration", size: [3, 4], draw: () => { const c = A().concentration; return c ? [big(num(c.effective, 1)), note(`equal-sized holdings, in effect (you have ${c.count})`), note(`Largest ${pct(c.largest, { sign: false })} · top five ${pct(c.top5, { sign: false })}`)] : enough("Nothing held."); } },
+
+  drawdown: { group: "Risk", title: "Falls from the high", at: [6, 8, 6, 5], range: true, chart: () => lines(P().days, [{ name: "Below the high", data: P().drawdown, color: series(0) }], { fmt: (v) => pct(v), axisFmt: (v) => pct(v, { digits: 0, sign: false }), area: true, max: 0, scale: false }),
+    sub: () => `deepest ${pct(Math.min(0, ...P().drawdown))}, now ${pct(P().drawdown.at(-1))}`, table: () => thin([["Date"], ["Below the high", 1]], P().days, (i) => [day(P().days[i]), pct(P().drawdown[i])]) },
+  volatility: { group: "Risk", title: "Volatility", at: [3, 8, 3, 2], draw: () => (R().volatility == null ? enough(noRisk) : [big(pct(R().volatility, { sign: false })), note(`a year · ${benchName()} ${pct(R().bench_volatility, { sign: false })}`), leftOut()]) },
+  sharpe: { group: "Risk", title: "Sharpe ratio", size: [3, 2], draw: () => (R().sharpe == null ? enough(recordNote()) : [big(num(R().sharpe)), note(`${benchName()} ${num(R().bench_sharpe)}`)]) },
+  sortino: { group: "Risk", title: "Sortino ratio", size: [3, 2], draw: () => (R().sortino == null ? enough(recordNote()) : [big(num(R().sortino)), note(`${benchName()} ${num(R().bench_sortino)}`)]) },
+  beta: { group: "Risk", title: "Beta", size: [3, 2], draw: () => (R().beta == null ? enough("Needs about three months of price history.") : [big(num(R().beta)), note("against " + benchName()), leftOut()]) },
+  var: { group: "Risk", title: "A bad day", size: [3, 2], draw: () => (R().var_pct == null ? enough(noRisk) : [big(M(-R().var_amount)), note(`${pct(-R().var_pct)} · worse on about 1 day in 20`), leftOut()]) },
+  correlation: { group: "Risk", title: "Moving together", size: [6, 6], draw: () => { const c = R().correlation; if (!c || c.names.length < 2) return enough("Needs two holdings with about three months of price history.");
+    return [el("table", { class: "heat" }, el("thead", {}, el("tr", {}, el("th"), c.names.map((n, i) => el("th", { scope: "col", title: n, text: i + 1 })))),
+      el("tbody", {}, c.matrix.map((r, i) => el("tr", {}, el("th", { scope: "row", title: c.names[i], dir: "auto", text: `${i + 1}. ${c.names[i]}` }), r.map((v, j) => { if (v == null) return el("td", { text: "-" }); const k = diverge(v, 1);
+        return el("td", { style: `background:${k};color:${inkOn(k)}`, title: `${c.names[i]} and ${c.names[j]}`, text: v.toFixed(2) }); }))))), leftOut()]; } },
+  risk_share: { group: "Risk", title: "Where the risk comes from", size: [5, 5], draw: () => (!R().contribution ? enough("Needs about three months of price history.") : [table([["Holding"], ["Of the money", 1], ["Of the risk", 1]], R().contribution.slice().sort((a, b) => b.share - a.share).map((c) => [c.name, pct(c.weight, { sign: false }), pct(c.share, { sign: false })])), leftOut()]) },
+  extremes: { group: "Risk", title: "Best and worst", size: [4, 4], draw: () => { const x = P().extremes; if (!x) return enough("No trading days yet.");
+    const row = (l, [v, d]) => [l, d.length > 7 ? day(d) : month(d), el("span", { class: tone(v), text: pct(v) })];
+    return table([[""], ["When"], ["Return", 1]], [row("Best day", x.best_day), row("Worst day", x.worst_day), row("Best month", x.best_month), row("Worst month", x.worst_month)]); } },
+  stress: { group: "Risk", title: "If the market crashed", size: [5, 5], draw: () => (!R().stress ? enough("Needs about three months of price history.") : [table([["Scenario"], ["Market", 1], ["You", 1], ["Amount", 1]], R().stress.map((s) => [s.name, pct(s.market), pct(s.pct), M(s.amount, { compact: true })])), note(`Uses your beta to the S&P 500: ${num(R().stress_beta)}`)]) },
+
+  dividends: { group: "Income", title: "Dividends received", at: [8, 13, 4, 6], sub: () => M(I().received_total) + " in all", chart: () => {
+    if (!I().received.length) return enough("No dividends so far.");
+    const got = Object.fromEntries(I().received), names = [], end = D.today.slice(0, 7); let m = I().received[0][0];
+    for (; m <= end; m = m.slice(5) === "12" ? `${+m.slice(0, 4) + 1}-01` : `${m.slice(0, 5)}${String(+m.slice(5) + 1).padStart(2, "0")}`) names.push(m);
+    const by = names.length > 30 ? [...new Set(names.map((n) => n.slice(0, 4)))] : names;
+    return columns(by.map((n) => (n.length === 4 ? n : month(n))), [{ name: "Dividends", color: series(0), data: by.map((n) => I().received.filter(([k]) => k.startsWith(n)).reduce((a, [, v]) => a + v, 0)) }], { fmt: M, axisFmt: (v) => M(v, { compact: true, digits: 0 }) });
+  }, table: () => table([["Month"], ["Amount", 1]], I().received.slice().reverse().map(([m, v]) => [month(m), M(v)])) },
+  calendar: { group: "Income", title: "Coming dividends", size: [5, 4], draw: () => (I().upcoming.length ? table([["Date"], ["Holding"], ["What"], ["About", 1]], I().upcoming.map((u) => [day(u.date), u.name, u.kind, M(u.estimate)])) : enough("No published dates ahead.")) },
+  yield: { group: "Income", title: "Dividend yield", size: [3, 2], draw: () => [big(pct(I().yield, { sign: false, digits: 2 })), note(`${pct(I().yield_on_cost, { sign: false, digits: 2 })} of what you paid`)] },
+  projected: { group: "Income", title: "Next 12 months of dividends", size: [5, 5], sub: () => "about " + M(I().annual), chart: () => (I().projected.length ? columns(I().projected.map(([m]) => month(m)), [{ name: "Expected", color: series(0), data: I().projected.map((x) => x[1]) }], { fmt: M, axisFmt: (v) => M(v, { compact: true, digits: 0 }) }) : enough("Your holdings paid no dividends in the past year.")),
+    table: () => table([["Month"], ["Expected", 1]], I().projected.map(([m, v]) => [month(m), M(v)])) },
+  div_growth: { group: "Income", title: "Dividend growth", size: [5, 5], sub: () => (I().growth == null ? "" : pct(I().growth) + " per year"), chart: () => (I().years.length ? columns(I().years.map((y) => y.year), [{ name: "Paid by today's holdings", color: series(0), data: I().years.map((y) => y.amount) }], { fmt: M, axisFmt: (v) => M(v, { compact: true, digits: 0 }) }) : enough("No dividend history for what you hold.")),
+    table: () => table([["Year"], ["Amount", 1]], I().years.map((y) => [y.year, M(y.amount)])) },
+
+  holdings: { group: "Holdings", title: "Holdings", at: [0, 19, 12, 9], draw: holdingsWidget, minW: 4 },
+  news: { group: "Holdings", title: "News on your holdings", at: [0, 28, 12, 5], draw: () => (D.news.length ? el("div", { class: "news" }, D.news.map((n) => [el("h4", { dir: "auto", text: n.name }), el("ul", {}, n.items.map((a) => el("li", {},
+    a.action ? el("span", { class: "badge " + a.action, title: a.headline, text: a.action }) : null, " ", el("a", { href: safeUrl(a.url), target: "_blank", rel: "noopener noreferrer", dir: "auto", text: a.title }),
+    el("span", { class: "none", text: ` · ${a.source} · ${day(a.published)} · score ${a.score}` }))))])) : enough("No NewsRoom stories about your holdings yet. NewsRoom follows Israeli companies.")) },
+};
+const defaultLayout = () => Object.entries(WIDGETS).filter(([, w]) => w.at).map(([id, w]) => ({ id, x: w.at[0], y: w.at[1], w: w.at[2], h: w.at[3] }));
+
+// ---- holdings table -----------------------------------------------------------------------------------------------
+const spark = (pts) => { if (!pts.length) return "-"; const lo = Math.min(...pts), hi = Math.max(...pts), s = hi - lo || 1;
+  const path = pts.map((p, i) => `${i ? "L" : "M"}${(i / (pts.length - 1) * 88 + 1).toFixed(1)},${(21 - (p - lo) / s * 18).toFixed(1)}`).join("");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), line = document.createElementNS(svg.namespaceURI, "path");
+  svg.setAttribute("width", 90); svg.setAttribute("height", 24); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Past year " + pct(pts.at(-1) / pts[0] - 1));
+  line.setAttribute("d", path); line.setAttribute("fill", "none"); line.setAttribute("stroke", "var(--s1)"); line.setAttribute("stroke-width", "1.5"); svg.append(line); return svg; };
+const heldFor = (d) => (d < 60 ? `${d} days` : d < 730 ? `${Math.round(d / 30.4)} months` : `${(d / 365.25).toFixed(1)} years`);
+const COLUMNS = {   // id: [heading, sort value, cell, shown at first]
+  c_qty: ["Quantity", (h) => h.qty, (h) => num(h.qty, 4), true],
+  c_avg: ["Average cost", (h) => h.avg_cost, (h) => price(h.avg_cost, h.currency), true],
+  c_price: ["Price", (h) => h.price, (h) => [price(h.price, h.currency), el("small", { text: (h.stale ? "old: " : "") + day(h.price_date) })], true],
+  c_value: ["Value", (h) => h.value, (h) => M(h.value), true],
+  c_weight: ["Weight", (h) => h.weight, (h) => pct(h.weight, { sign: false }), true],
+  c_day: ["Latest day", (h) => h.day_pct, (h) => signed(h.day_pct, pct(h.day_pct, { digits: 2 })), true],
+  c_gain: ["Gain", (h) => h.gain_pct, (h) => [signed(h.gain_pct, pct(h.gain_pct)), el("small", { text: money(h.gain_native, h.currency, { sign: true }) })], true],
+  c_spark: ["Past year", (h) => (h.spark.length ? h.spark.at(-1) / h.spark[0] : null), (h) => spark(h.spark), true],
+  c_range: ["52-week range", (h) => (h.high52 > h.low52 ? (h.price - h.low52) / (h.high52 - h.low52) : null), (h) => (h.high52 > h.low52 ? [el("span", { class: "range52", title: `${price(h.low52, h.currency)} to ${price(h.high52, h.currency)}` },
+    el("i", { style: `left:${Math.min(100, Math.max(0, (h.price - h.low52) / (h.high52 - h.low52) * 100))}%` })), el("small", { text: `${price(h.low52, h.currency)} to ${price(h.high52, h.currency)}` })] : "-"), false],
+  c_held: ["Held for", (h) => h.held_days, (h) => heldFor(h.held_days), false],
+  c_realized: ["Gain from sales", (h) => h.realized, (h) => (h.realized ? M(h.realized, { sign: true }) : "-"), false],
+  c_divs: ["Dividends", (h) => h.dividends, (h) => (h.dividends ? M(h.dividends) : "-"), false],
+  c_expense: ["Fund fee", (h) => h.expense_ratio, (h) => pct(h.expense_ratio, { sign: false, digits: 2 }), false],
+  c_fees: ["Trading fees", (h) => h.fees, (h) => (h.fees ? M(h.fees) : "-"), false],
+  c_pe: ["P/E", (h) => h.pe, (h) => num(h.pe, 1), false],
+  c_yield: ["Dividend yield", (h) => h.dividend_yield, (h) => pct(h.dividend_yield, { sign: false, digits: 2 }), false],
+  c_cap: ["Company value", (h) => h.market_cap, (h) => money(h.market_cap, h.currency, { compact: true }), false],
+  c_target: ["Analyst target", (h) => h.target_upside, (h) => (h.target ? [price(h.target, h.currency), el("small", { text: pct(h.target_upside) })] : "-"), false],
+  c_earnings: ["Next results", (h) => h.earnings_date, (h) => day(h.earnings_date), false],
+};
+const shownColumns = () => (D.columns || Object.keys(COLUMNS).filter((c) => COLUMNS[c][3])).filter((c) => COLUMNS[c]);
+function holdingsWidget() {
+  const cols = shownColumns(), val = sort.key === "name" ? (h) => h.name.toLowerCase() : (COLUMNS[sort.key] || COLUMNS.c_value)[1];
+  const rows = D.holdings.slice().sort((a, b) => { const x = val(a), y = val(b); return x == null ? 1 : y == null ? -1 : (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });     // empty values last
+  const head = (key, label, isNum) => el("th", { class: isNum ? "num" : "", scope: "col", "aria-sort": sort.key === key ? (sort.dir > 0 ? "ascending" : "descending") : false },
+    el("button", { type: "button", class: "s", "data-key": "sort:" + key, onclick: () => { sort = sort.key === key ? { key, dir: -sort.dir } : { key, dir: key === "name" ? 1 : -1 }; draw("holdings"); } }, label + (sort.key === key ? (sort.dir > 0 ? " ▲" : " ▼") : "")),
+    HELP[key] ? helpButton(key, label) : null);
+  return [el("div", { class: "w-foot", style: "margin:0 0 6px" }, el("button", { type: "button", class: "small", "data-key": "cols", onclick: (e) => columnsMenu(e.currentTarget) }, "Columns"),
+    D.closed ? el("span", { class: "none", text: `${D.closed} sold holding${D.closed > 1 ? "s are" : " is"} not listed but counted in the gains.` }) : null),
+    rows.length ? el("table", { class: "holdings" }, el("thead", {}, el("tr", {}, head("name", "Holding", false), cols.map((c) => head(c, COLUMNS[c][0], true)))),
+      el("tbody", {}, rows.map((h) => el("tr", {}, el("td", {}, el("button", { type: "button", class: "link", dir: "auto", title: h.name, "data-key": "h:" + h.id, onclick: () => transactionsDialog(h.id) }, h.name), el("small", { text: [h.symbol, h.type === "stock" ? "" : h.type, h.currency].filter(Boolean).join(" · ") })),
+        cols.map((c) => el("td", { class: "num" }, COLUMNS[c][2](h))))))) : enough("You sold everything. Your record stays in the performance widgets.")];
+}
+function columnsMenu(anchor) {
+  const box = $("columns"), shown = new Set(shownColumns()); box.textContent = "";
+  box.append(el("button", { type: "button", class: "x", "aria-label": "Close", onclick: () => closePop(box) }, "×"), el("h4", { text: "Columns" }), ...Object.entries(COLUMNS).map(([id, c]) =>
+    el("label", {}, el("input", { type: "checkbox", checked: shown.has(id), onchange: (e) => {
+      e.target.checked ? shown.add(id) : shown.delete(id); D.columns = Object.keys(COLUMNS).filter((k) => shown.has(k)); draw("holdings");
+      api("columns", { columns: D.columns }).catch((x) => toast(failText(x)));
+    } }), " " + c[0])));
+  openPop(box, anchor);
+}
+
+function targetsWidget() {
+  const rows = A().targets, inputs = new Map(), sum = el("span", { class: "none" }), err = el("p", { class: "err", role: "alert", hidden: true });
+  const total = () => { const t = [...inputs.values()].reduce((a, i) => a + (parseFloat(i.value) || 0), 0); sum.textContent = `Targets add up to ${num(t, 1)}%`; };
+  const body = rows.map((r) => { const i = el("input", { type: "number", min: 0, max: 100, step: "any", class: "target", value: r.target ? num(r.target * 100, 2) : null, "aria-label": "Target for " + r.name, oninput: total }); inputs.set(r.id, i);
+    return [r.name, pct(r.actual, { sign: false }), el("span", {}, i, " %"), r.target ? pct(r.actual - r.target).replace("%", " pts") : "-", r.trade == null ? "-" : Math.abs(r.trade) < .01 ? "on target" : `${r.trade > 0 ? "buy" : "sell"} ${M(Math.abs(r.trade))}`]; });
+  total();
+  return [table([["Holding"], ["Now", 1], ["Target", 1], ["Drift", 1], ["To rebalance", 1]], body), err, el("div", { class: "w-foot" }, el("button", { type: "button", class: "small", onclick: async () => {
+    try { await api("targets", { targets: Object.fromEntries([...inputs].map(([id, i]) => [id, (parseFloat(i.value) || 0) / 100])) }); document.activeElement.blur(); toast("Targets saved"); load(); }
+    catch (e) { err.hidden = false; err.textContent = failText(e); }
+  } }, "Save targets"), sum)];
+}
+
+// ---- pop-ups that can be ignored -------------------------------------------------------------------------------------
+let popOwner = null;
+function openPop(box, anchor) {
+  const same = popOwner === anchor && !box.hidden;
+  document.querySelectorAll(".pop").forEach((p) => closePop(p));
+  if (same) return;
+  popOwner = anchor; anchor.setAttribute("aria-expanded", "true"); box.hidden = false;
+  const a = anchor.getBoundingClientRect(), b = box.getBoundingClientRect(), wide = document.documentElement.clientWidth;
+  box.style.left = Math.max(10, Math.min(a.left - 20, wide - b.width - 10)) + scrollX + "px";
+  box.style.top = (a.bottom + b.height + 8 > innerHeight && a.top > b.height + 8 ? a.top - b.height - 6 : a.bottom + 6) + scrollY + "px";
+}
+function closePop(box) { if (box.hidden) return; box.hidden = true; if (popOwner) popOwner.setAttribute("aria-expanded", "false"); if (popOwner && box.contains(document.activeElement)) popOwner.focus(); popOwner = null; }
+function helpButton(id, title) {
+  return el("button", { type: "button", class: "q", "data-key": "q:" + id, "aria-label": "What is " + title + "?", "aria-expanded": "false", onclick: (e) => {
+    const h = HELP[id], box = $("help"); if (popOwner !== e.currentTarget) { box.textContent = "";
+      box.append(el("button", { type: "button", class: "x", "aria-label": "Close", onclick: () => closePop(box) }, "×"), el("h4", { id: "help-title", text: title }), el("p", { text: h.what }),
+        ...[["How to read it", h.read], ["How it is calculated", h.how]].filter((x) => x[1]).map(([k, t]) => el("p", {}, el("b", { text: k }), t))); }
+    openPop(box, e.currentTarget);
+  } }, "?");
+}
+document.addEventListener("pointerdown", (e) => { if (popOwner && !e.target.closest(".pop") && !popOwner.contains(e.target)) document.querySelectorAll(".pop").forEach(closePop); });
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; document.querySelectorAll(".pop").forEach(closePop); if ($("menu").classList.contains("open")) setMenu(false); });
+
+// ---- drawing ------------------------------------------------------------------------------------------------------------
+const bodyOf = (id) => document.querySelector(`.grid-stack-item[gs-id="${id}"] .w-body`);
+function draw(id) {
+  const w = WIDGETS[id], body = bodyOf(id); if (!w || !body || !D || D.empty || !P()) return;
+  if (body.contains(document.activeElement) && document.activeElement.matches("input")) return;      // do not wipe what is being typed
+  const focus = body.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  const sub = body.parentElement.querySelector(".sub"); sub.textContent = [w.range ? rangeName[D.range] : "", w.sub ? w.sub() : ""].filter(Boolean).join(" · ");
+  sub.title = sub.textContent;
+  let content;
+  try { content = w.chart && !asTable.has(id) ? w.chart() : w.chart ? w.table() : w.draw(); }
+  catch (e) { console.error(id, e); content = enough("This widget could not be drawn."); }
+  const isChart = content && !content.nodeType && !Array.isArray(content);
+  body.classList.toggle("chart", isChart);
+  if (!isChart) {
+    if (charts.has(id)) { charts.get(id).dispose(); charts.delete(id); }
+    const top = body.scrollTop, left = body.scrollLeft; body.textContent = ""; body.append(...[content].flat(3).filter(Boolean)); body.scrollTop = top; body.scrollLeft = left;
+    if (focus) { const f = body.querySelector(`[data-key="${CSS.escape(focus)}"]`); if (f) f.focus(); }
+    return;
+  }
+  let c = charts.get(id);
+  if (!c) { body.textContent = ""; const box = el("div", { class: "canvas", role: "img", "aria-label": w.title + " chart. The table button shows the numbers." }); body.append(box); c = echarts.init(box); charts.set(id, c); }
+  c.setOption(content, true);
+}
+const drawAll = () => { document.querySelectorAll(".grid-stack-item[gs-id]").forEach((n) => draw(n.getAttribute("gs-id"))); };
+const sized = new ResizeObserver((list) => list.forEach((e) => { const c = charts.get(e.target.closest(".grid-stack-item").getAttribute("gs-id")); if (c && e.contentRect.width) c.resize(); }));
+
+function shell(id) {
+  const w = WIDGETS[id];
+  const head = el("div", { class: "w-head" }, el("h3", { id: "t-" + id, text: w.title }), helpButton(id, w.title), el("span", { class: "sub" }),
+    w.chart ? el("button", { type: "button", class: "tbl", title: "Show the numbers", "aria-label": `Show ${w.title} as a table`, "aria-pressed": String(asTable.has(id)), onclick: (e) => { asTable.has(id) ? asTable.delete(id) : asTable.add(id); e.currentTarget.setAttribute("aria-pressed", String(asTable.has(id))); draw(id); } }, "≡") : null,
+    el("button", { type: "button", class: "rm", hidden: !editing, "aria-label": `Remove ${w.title}`, title: "Remove from the board", onclick: () => removeWidget(id) }, "×"));
+  head.addEventListener("keydown", (e) => nudge(e, id));
+  return [head, el("div", { class: "w-body", role: "group", "aria-labelledby": "t-" + id })];
+}
+function place(item) {
+  const w = WIDGETS[item.id]; if (!w || bodyOf(item.id)) return null;
+  const node = grid.addWidget({ minW: w.minW || 2, minH: 2, ...item });
+  node.querySelector(".grid-stack-item-content").append(...shell(item.id));
+  sized.observe(node.querySelector(".w-body")); if (editing) node.querySelector(".w-head").tabIndex = 0;
+  return node;
+}
+function removeWidget(id) {
+  const node = document.querySelector(`.grid-stack-item[gs-id="${id}"]`); if (!node) return;
+  if (charts.has(id)) { charts.get(id).dispose(); charts.delete(id); }
+  sized.unobserve(node.querySelector(".w-body")); grid.removeWidget(node); boardState(); toast(`${WIDGETS[id].title} removed. You can add it again from Add widget.`);
+}
+function nudge(e, id) {
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!editing || !step || e.target !== e.currentTarget) return;
+  e.preventDefault(); const node = e.currentTarget.closest(".grid-stack-item"), n = node.gridstackNode;
+  if (e.shiftKey) grid.update(node, { w: Math.max(n.minW || 1, Math.min(12 - n.x, n.w + step[0])), h: Math.max(n.minH || 1, n.h + step[1]) });
+  else grid.update(node, { x: Math.max(0, Math.min(12 - n.w, n.x + step[0])), y: Math.max(0, n.y + step[1]) });
+}
+function fillBoard(layout) {
+  quiet = true; for (const c of charts.values()) c.dispose(); charts.clear(); grid.removeAll();
+  columns12 = grid.getColumn() === 12; $("customize").hidden = editing || !columns12;
+  const inOrder = [...layout].sort((a, b) => a.y - b.y || a.x - b.x); let y = 0;
+  grid.batchUpdate(); inOrder.forEach((i) => { place(columns12 ? i : { ...i, x: 0, w: 1, minW: 1, y }); y += i.h; }); grid.batchUpdate(false); quiet = false; boardState(); drawAll();
+}
+/** A narrow window shows the same widgets in one column, in reading order. Arranging them needs the full width. */
+let columns12 = true;
+function refit() {
+  if (!grid || (grid.getColumn() === 12) === columns12) return;
+  if (editing) setEditing(false); fillBoard(D.layout || defaultLayout());
+}
+addEventListener("resize", () => { clearTimeout(refit.timer); refit.timer = setTimeout(refit, 200); });
+const boardState = () => { $("no-widgets").hidden = grid.engine.nodes.length > 0; };
+let saveTimer;
+function saveLayout() {
+  if (quiet || grid.getColumn() !== 12) return;                          // the one-column phone view is not a layout of its own
+  const layout = grid.engine.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, w: n.w, h: n.h })); D.layout = layout;
+  clearTimeout(saveTimer); saveTimer = setTimeout(() => {
+    api("layout", { layout }).catch((e) => toast("The layout was not saved. " + failText(e)));
+  }, 400);
+}
+function startBoard() {
+  grid = GridStack.init({ column: 12, cellHeight: 56, margin: 6, staticGrid: true, animate: true, alwaysShowResizeHandle: true, draggable: { handle: ".w-head", cancel: "button,input,a" }, resizable: { handles: "e,se,s,sw,w" },
+    columnOpts: { breakpoints: [{ w: 760, c: 1 }], layout: "list" } }, $("grid"));
+  fillBoard(D.layout || defaultLayout());
+  grid.on("change added removed", saveLayout);
+}
+function setEditing(on) {
+  editing = on; grid.setStatic(!on); document.body.classList.toggle("editing", on); $("editbar").hidden = !on; $("customize").hidden = on || !columns12; $("customize").setAttribute("aria-pressed", String(on));
+  document.querySelectorAll(".w-head").forEach((h) => { h.querySelector(".rm").hidden = !on; on ? (h.tabIndex = 0) : h.removeAttribute("tabindex"); });
+}
+
+// ---- dialogs -----------------------------------------------------------------------------------------------------------------
+const dlg = $("dlg");
+function openDialog(title, content, scroll) {
+  dlg.textContent = ""; dlg.className = scroll ? "scroll" : "";
+  dlg.append(el("div", { class: "dlg-head" }, el("h2", { dir: "auto", text: title }), el("button", { type: "button", class: "x", "aria-label": "Close", onclick: () => dlg.close() }, "×")), ...[content].flat());
+  if (!dlg.open) dlg.showModal();
+}
+for (const d of [dlg, $("widgets")]) d.addEventListener("pointerdown", (e) => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } });
+
+/** The search bar: suggestions from the remembered list while typing, and a live look-up for anything not in it. */
+let pickers = 0;
+function picker(onPick) {
+  const id = "opts" + ++pickers; let rows = [], at = -1, seq = 0, busy = false, timer;
+  const input = el("input", { type: "search", placeholder: "Paper number, ticker or name", "aria-label": "Search for an instrument", role: "combobox", "aria-expanded": "false", "aria-controls": id, "aria-autocomplete": "list", autocomplete: "off", spellcheck: "false", dir: "auto" });
+  const list = el("ul", { class: "options", id, role: "listbox", "aria-label": "Instruments", hidden: true }), msg = el("div", { role: "status" });
+  const box = el("div", { class: "picker" }, input, list), root = el("div", {}, box, msg);
+  const show = (on) => { list.hidden = !on; input.setAttribute("aria-expanded", String(on)); };
+  const mark = (i) => { at = i; [...list.children].forEach((li, k) => { li.setAttribute("aria-selected", String(k === i)); if (k === i) li.scrollIntoView({ block: "nearest" }); }); i >= 0 ? input.setAttribute("aria-activedescendant", `${id}-${i}`) : input.removeAttribute("aria-activedescendant"); };
+  const say = (...t) => { msg.textContent = ""; if (t.length) msg.append(...t); };
+  const kinds = { stock: "share", fund: "fund", bond: "bond", index: "index" };
+  function fill(q) {
+    list.textContent = ""; const typed = q.toLowerCase(), exact = rows.some((r) => [r.symbol, r.paper_no].some((c) => c && c.toLowerCase() === typed));
+    rows.forEach((r, i) => list.append(el("li", { id: `${id}-${i}`, role: "option", onclick: () => choose(i), onpointermove: () => at !== i && mark(i) }, el("span", { class: "code", text: r.symbol || r.paper_no }),
+      el("span", { class: "nm", dir: "auto", title: r.name, text: /[֐-׿]/.test(q) && r.name_he ? r.name_he : r.name }), el("span", { class: "meta", text: [r.held ? "you hold it" : "", kinds[r.type], r.market, r.currency].filter(Boolean).join(" · ") }))));
+    if (!exact) { list.append(el("li", { id: `${id}-${rows.length}`, role: "option", onclick: () => choose(rows.length), onpointermove: () => at !== rows.length && mark(rows.length) }, el("span", { class: "look full", style: "grid-column:1/-1" }, "Look up \"", el("bdi", { text: q }), "\" online"))); }
+    show(true); mark(rows.length ? 0 : -1);
+  }
+  async function search() {
+    const q = input.value.trim(), mine = ++seq; if (!q) { rows = []; show(false); say(); return; }
+    try { const r = await api("search?q=" + encodeURIComponent(q)); if (mine === seq) { rows = r.rows; fill(q); } } catch (e) { if (mine === seq) say(el("p", { class: "err", text: failText(e) })); }
+  }
+  async function choose(i) {
+    const q = i < rows.length ? rows[i].key : input.value.trim(); if (busy || !q) return;
+    busy = true; seq++; show(false); say(el("p", { class: "hint", text: "Getting the price…" }));
+    try {
+      const { instrument } = await api("find", { q });
+      if (instrument) { say(); onPick(instrument); } else say(el("p", { class: "err" }, "Nothing found for \"", el("bdi", { text: input.value.trim() }), "\". Check the number, or ", el("button", { type: "button", class: "link", onclick: () => manualDialog(input.value.trim(), onPick) }, "add it yourself"), "."));
+    } catch (e) { say(el("p", { class: "err" }, failText(e), " ", el("button", { type: "button", class: "link", onclick: () => choose(i) }, "Try again"))); }
+    finally { busy = false; }
+  }
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 70); });
+  input.addEventListener("focus", () => { if (input.value.trim() && list.children.length && !busy) show(true); });
+  input.addEventListener("blur", () => setTimeout(() => { if (!box.contains(document.activeElement)) show(false); }, 150));
+  input.addEventListener("keydown", (e) => {
+    const n = list.children.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (list.hidden) { search(); return; } mark((at + (e.key === "ArrowDown" ? 1 : -1) + n) % n); }
+    else if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); if (list.hidden || at < 0) choose(rows.length && !list.hidden ? 0 : rows.length); else choose(at); }
+    else if (e.key === "Escape" && !list.hidden) { e.preventDefault(); e.stopPropagation(); show(false); }
+  });
+  return { root, input, fillWith: (t) => { input.value = t; input.focus(); search(); } };
+}
+
+/** Buy or sell form. tx: an existing transaction to change. */
+function tradeForm(inst, { tx, done } = {}) {
+  let kind = tx ? tx.kind : "buy", typed = !!tx;
+  const today = D.today, qty = el("input", { type: "number", min: 0, step: "any", required: true, value: tx && tx.qty }), cost = el("input", { type: "number", min: 0, step: "any", required: true, value: tx ? tx.price : inst.price != null ? +inst.price.toFixed(4) : null }),
+    date = el("input", { type: "date", max: today, required: true, value: tx ? tx.date : today }), fee = el("input", { type: "number", min: 0, step: "any", value: tx && tx.fee ? tx.fee : null, placeholder: "0" });
+  const sum = el("span", { class: "none" }), err = el("p", { class: "err", role: "alert", hidden: true }), hint = el("p", { class: "hint full", hidden: true, style: "margin:0" });
+  const seg = el("div", { class: "seg full", role: "group", "aria-label": "Buy or sell", style: "justify-self:start" }, ["buy", "sell"].map((k) => el("button", { type: "button", "aria-pressed": String(k === kind), style: "border:0;border-radius:0", onclick: (e) => { kind = k; [...seg.children].forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); update(); } }, k === "buy" ? "Bought" : "Sold")));
+  function update() {
+    const q = parseFloat(qty.value), p = parseFloat(cost.value), f = parseFloat(fee.value) || 0;
+    sum.textContent = q > 0 && p > 0 ? `${kind === "buy" ? "Total cost" : "You received"} ${money(q * p + (kind === "buy" ? f : -f), inst.currency)}` : "";
+    const agorot = inst.currency === "ILS" && inst.price && p > inst.price * 25;          // Tel Aviv prices are quoted in agorot
+    hint.hidden = !agorot; hint.textContent = "";
+    if (agorot) hint.append("That looks like agorot. Prices here are in shekels. ", el("button", { type: "button", class: "link", onclick: () => { cost.value = +(p / 100).toFixed(4); update(); } }, `Use ${price(p / 100, "ILS")}`));
+  }
+  [qty, cost, fee].forEach((i) => i.addEventListener("input", update)); cost.addEventListener("input", () => { typed = true; });
+  date.addEventListener("change", async () => { if (typed || !date.value) return; try { const r = await api(`price?id=${inst.id}&date=${date.value}`); if (r.price && !typed) { cost.value = +r.price.toFixed(4); update(); } } catch (e) { /* the user can type it */ } });
+  const save = el("button", { type: "submit", class: "primary" }, tx ? "Save" : "Add");
+  const form = el("form", { onsubmit: async (e) => {
+    e.preventDefault(); save.disabled = true; err.hidden = true;
+    try { await api("transaction", { id: tx ? tx.id : undefined, instrument_id: inst.id, kind, date: date.value, qty: +qty.value, price: +cost.value, fee: +fee.value || 0 }); toast(tx ? "Saved" : `${inst.name} added`); await load(); done ? done() : dlg.close(); soon(); }
+    catch (x) { err.hidden = false; err.textContent = failText(x); } finally { save.disabled = false; }
+  } }, el("div", { class: "chosen" }, el("b", { dir: "auto", text: inst.name }), el("span", { text: [inst.symbol || inst.paper_no, inst.exchange, `priced in ${inst.currency}`, inst.price != null ? `latest ${price(inst.price, inst.currency)} on ${day(inst.price_date)}` : ""].filter(Boolean).join(" · ") })),
+    el("div", { class: "form" }, seg, el("label", {}, "Quantity", qty), el("label", {}, "Date", date), el("label", {}, `Price per unit, in ${inst.currency}`, cost), el("label", {}, `Fee, in ${inst.currency} (optional)`, fee), hint),
+    err, el("div", { class: "actions" }, sum, el("span", { class: "grow" }), done ? el("button", { type: "button", onclick: done }, "Back") : null, save));
+  setTimeout(() => qty.focus()); update(); return form;
+}
+const tradeDialog = (inst, o) => openDialog(o && o.tx ? "Change transaction" : "Add to your portfolio", tradeForm(inst, o));
+function addDialog() { const p = picker((inst) => tradeDialog(inst)); openDialog("Add instrument", [p.root, el("div", { style: "height:min(300px,40vh)" })]); p.input.focus(); }
+function manualDialog(name, onPick) {
+  const n = el("input", { type: "text", required: true, maxlength: 120, value: name, dir: "auto" }), c = el("select", {}, ["ILS", "USD", "EUR", "GBP"].map((x) => el("option", { text: x }))), t = el("select", {}, [["stock", "Share"], ["fund", "Fund"], ["bond", "Bond"]].map(([v, l]) => el("option", { value: v, text: l }))),
+    p = el("input", { type: "number", min: 0, step: "any", required: true }), err = el("p", { class: "err", role: "alert", hidden: true });
+  openDialog("Add it yourself", el("form", { onsubmit: async (e) => { e.preventDefault(); try { onPick((await api("manual", { name: n.value, currency: c.value, type: t.value, price: +p.value })).instrument); } catch (x) { err.hidden = false; err.textContent = failText(x); } } },
+    el("p", { class: "hint", text: "For something no free source lists. You update its price yourself: click its name in Holdings." }),
+    el("div", { class: "form" }, el("label", { class: "full" }, "Name", n), el("label", {}, "Type", t), el("label", {}, "Currency", c), el("label", {}, "Price now", p)), err, el("div", { class: "actions" }, el("button", { type: "submit", class: "primary" }, "Continue"))));
+}
+async function transactionsDialog(id) {
+  let r; try { r = await api("transactions?id=" + id); } catch (e) { toast(failText(e)); return; }
+  const inst = r.instrument, back = () => transactionsDialog(id), again = () => { D.holdings.some((h) => h.id === id) || r.rows.length > 1 ? back() : dlg.close(); };
+  const del = (t) => { const b = el("button", { type: "button", class: "link danger", onclick: async () => { if (b.dataset.sure) { try { await api("transaction/delete", { id: t.id }); toast("Deleted"); await load(); D.empty ? dlg.close() : again(); } catch (e) { err.hidden = false; err.textContent = failText(e); } }
+    else { b.dataset.sure = 1; b.textContent = "Really delete?"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Delete"; }, 4000); } } }, "Delete"); return b; };
+  const err = el("p", { class: "err", role: "alert", hidden: true }), now = el("input", { type: "number", min: 0, step: "any", value: inst.price, "aria-label": "Price now" });
+  openDialog(inst.name, [note([inst.symbol || inst.paper_no, inst.exchange, inst.currency].filter(Boolean).join(" · ")),
+    r.rows.length ? table([["Date"], [""], ["Quantity", 1], ["Price", 1], ["Fee", 1], [""]], r.rows.slice().reverse().map((t) => [day(t.date), t.kind === "buy" ? "Bought" : "Sold", num(t.qty, 6), price(t.price, inst.currency), t.fee ? money(t.fee, inst.currency) : "-",
+      el("span", {}, el("button", { type: "button", class: "link", onclick: () => tradeDialog(inst, { tx: t, done: back }) }, "Change"), " ", del(t))])) : enough("No transactions."), err,
+    el("div", { class: "actions" }, inst.manual ? [now, el("button", { type: "button", onclick: async () => { try { await api("manual", { id, price: +now.value }); toast("Price updated"); await load(); back(); } catch (e) { err.hidden = false; err.textContent = failText(e); } } }, "Update price"), el("span", { class: "grow" })] : null,
+      el("button", { type: "button", class: "primary", onclick: () => tradeDialog(inst, { done: back }) }, "+ Buy or sell"))], true);
+}
+function cashDialog() {
+  const items = H().cash.items, c = el("select", {}, ["ILS", "USD", "EUR", "GBP"].map((x) => el("option", { text: x }))), a = el("input", { type: "number", min: 0, step: "any" }), err = el("p", { class: "err", role: "alert", hidden: true });
+  const sync = () => { a.value = items[c.value] || ""; }; c.addEventListener("change", sync); sync();
+  openDialog("Cash in your account", el("form", { onsubmit: async (e) => { e.preventDefault(); try { await api("cash", { currency: c.value, amount: +a.value || 0 }); toast("Saved"); await load(); dlg.close(); } catch (x) { err.hidden = false; err.textContent = failText(x); } } },
+    el("div", { class: "form" }, el("label", {}, "Currency", c), el("label", {}, "Amount", a)), err, el("div", { class: "actions" }, el("button", { type: "submit", class: "primary" }, "Save"))));
+}
+function widgetsDialog() {
+  const box = $("widgets"), groups = [...new Set(Object.values(WIDGETS).map((w) => w.group))]; box.textContent = "";
+  box.append(el("div", { class: "dlg-head" }, el("h2", { id: "widgets-title", text: "Add widget" }), el("button", { type: "button", class: "x", "aria-label": "Close", onclick: () => box.close() }, "×")),
+    el("div", { class: "catalog-list" }, groups.map((g) => [el("h3", { text: g }), Object.entries(WIDGETS).filter(([, w]) => w.group === g).map(([id, w]) => {
+      const b = el("button", { type: "button", onclick: () => { const [ww, hh] = w.size || w.at.slice(2), node = place({ id, w: ww, h: hh, autoPosition: true }); draw(id); boardState(); b.disabled = true; b.textContent = "On the board"; toast(`${w.title} added`); if (node) setTimeout(() => node.scrollIntoView({ block: "center", behavior: "smooth" }), 60); } }, "Add");
+      if (bodyOf(id)) { b.disabled = true; b.textContent = "On the board"; }
+      return el("div", { class: "row" }, el("div", {}, w.title, el("small", { text: HELP[id].what })), b); })])));
+  box.showModal();
+}
+
+// ---- loading ---------------------------------------------------------------------------------------------------------------------
+let firstPicker = null, loading = 0;
+async function load() {
+  const mine = ++loading; let d; try { d = await api("summary"); } catch (e) { $("status").textContent = failText(e); return; }
+  if (mine !== loading) return;                                             // a newer request is on its way
+  D = d;
+  $("first").hidden = !D.empty; $("board").hidden = D.empty;
+  if (D.empty) {
+    $("status").textContent = "";
+    if (!firstPicker) { firstPicker = picker((inst) => tradeDialog(inst)); $("first-picker").append(firstPicker.root); firstPicker.input.focus(); }
+    $("catalog-note").textContent = D.catalog < 1000 ? "Downloading the list of instruments. You can already look things up by number or ticker." : `${num(D.catalog)} shares and funds in the list.`;
+    return;
+  }
+  const bar = (box, items, now, key) => { box.textContent = ""; items.forEach(([v, l]) => box.append(el("button", { type: "button", "aria-pressed": String(v === now), onclick: () => setView({ [key]: v }) }, l))); };
+  if (!$("ranges").contains(document.activeElement)) bar($("ranges"), [["1m", "1M"], ["3m", "3M"], ["6m", "6M"], ["ytd", "This year"], ["1y", "1Y"], ["3y", "3Y"], ["all", "All"]], D.range, "range");
+  else [...$("ranges").children].forEach((b, i) => b.setAttribute("aria-pressed", String(["1m", "3m", "6m", "ytd", "1y", "3y", "all"][i] === D.range)));
+  if (!$("ccys").contains(document.activeElement)) bar($("ccys"), [["ILS", "₪ ILS"], ["USD", "$ USD"]], D.ccy, "ccy");
+  else [...$("ccys").children].forEach((b, i) => b.setAttribute("aria-pressed", String(["ILS", "USD"][i] === D.ccy)));
+  if (document.activeElement !== $("bench") || !$("bench").length) { $("bench").textContent = ""; D.benches.forEach((b) => $("bench").append(el("option", { value: b.key, text: b.name }))); }
+  $("bench").value = D.bench;
+  $("status").textContent = (D.as_of ? "Prices checked " + new Date(D.as_of).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") + (D.refreshing ? " · updating…" : "");
+  $("warnings").hidden = !D.warnings.length; $("warnings").textContent = ""; D.warnings.forEach((w) => $("warnings").append(el("p", { dir: "auto", text: w })));
+  if (!grid) startBoard(); else drawAll();
+}
+async function setView(v) { $("grid").style.opacity = .6; try { await api("view", v); await load(); } catch (e) { toast(failText(e)); } finally { $("grid").style.opacity = ""; } }
+/** After a change the service fetches company data in the background: look again a few times instead of waiting a minute. */
+function soon(times = 6) { if (times) setTimeout(async () => { await load(); if (D && D.refreshing) soon(times - 1); }, 2500); }
+
+$("bench").addEventListener("change", (e) => setView({ bench: e.target.value }));
+$("add-instrument").addEventListener("click", addDialog); $("add-widget").addEventListener("click", widgetsDialog);
+$("customize").addEventListener("click", () => { setEditing(true); $("done").focus(); }); $("done").addEventListener("click", () => { setEditing(false); $("customize").focus(); });
+$("reset").addEventListener("click", () => { const old = D.layout; clearTimeout(saveTimer); fillBoard(defaultLayout()); setEditing(true); D.layout = null; api("layout", { layout: null }).then(() => toast(old ? "Back to the starter board" : "This is the starter board")).catch((e) => toast(failText(e))); });
+document.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => firstPicker && firstPicker.fillWith(b.dataset.try)));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
+function setMenu(open) {
+  $("menu").classList.toggle("open", open); $("scrim").hidden = !open; $("menu-btn").setAttribute("aria-expanded", String(open)); $("menu-btn").setAttribute("aria-label", open ? "Close menu" : "Open menu"); (open ? $("menu-close") : $("menu-btn")).focus();
+}
+$("menu-btn").addEventListener("click", () => setMenu(!$("menu").classList.contains("open"))); $("menu-close").addEventListener("click", () => setMenu(false)); $("scrim").addEventListener("click", () => setMenu(false));
+load().then(() => { if (D && D.empty && D.catalog < 1000) soon(12); });
+setInterval(() => { if (!document.hidden) load(); }, 60000);

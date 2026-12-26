@@ -12,6 +12,17 @@ web:
   port: 8765
   refresh_seconds: 60      # how often an open page asks for new rows (the poller itself runs every poll_minutes)
 
+# The portfolio dashboard, http://localhost:8765/portfolio
+portfolio:
+  enabled: true
+  refresh_minutes: 15      # prices (free sources are delayed anyway); only fetched when you hold something
+  currency: ILS            # currency of the totals when the page is first opened: ILS | USD
+  risk_free_rate: 0.04     # yearly, what a safe deposit pays; used by the Sharpe and Sortino ratios
+  benchmarks:              # symbols on Yahoo Finance; all three include dividends
+    - {key: sp500, name: S&P 500, symbol: ^SP500TR}
+    - {key: ta125, name: TA-125, symbol: ^TA125.TA}
+    - {key: world, name: World (MSCI ACWI), symbol: ACWI}
+
 # Suggested actions shown per news item. Rule-based always; if ANTHROPIC_API_KEY is set, Claude writes them
 # instead (rules stay as the fallback). max_llm_per_poll caps API calls per poll.
 advice:
