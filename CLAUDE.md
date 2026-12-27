@@ -1,9 +1,10 @@
 # NewsRoom
 Israeli market news poller, web UI and portfolio board: one Python 3.13 process on Windows, Flask + SQLite, plain JavaScript.
 README.md describes what everything does; this file is only what is easy to get wrong.
+**Read `docs/SDLC.md` before starting a change**: the steps from plan to deploy, what needs the owner's word, and the roadmap.
 
 ## Working here
-- Branch, then pull request. `main` is protected and the owner merges. Never merge, deploy or push to `main` yourself unless asked.
+- Branch, then pull request. `main` is protected. Merge or deploy only when the owner asks for it.
 - Before a pull request: `python -m pytest -q` and `python -m ruff check .`. To save time, run `tests/test_portfolio_*.py` and the rest side by side.
 - A bug fix comes with a test that failed before it.
 - Tests never use the network: fakes are in `tests/conftest.py` and `tests/portfolio_fakes.py`.

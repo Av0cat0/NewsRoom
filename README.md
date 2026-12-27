@@ -181,6 +181,8 @@ Uses the TASE Data Hub "Public Offerings-Online" product (`datawise.tase.co.il`,
 A prospectus moving from draft to final is a new event. This product does not carry general Maya filings.
 
 ## Tests and changes
+How a change goes from idea to live, and the roadmap: [docs/SDLC.md](docs/SDLC.md).
+
 `python -m pytest -q` and `python -m ruff check .` - GitHub runs both, plus a secret scan, on every pull request; `main` only
 accepts pull requests that pass. To change a dependency, edit `requirements.txt` (service) or `requirements-dev.txt` (tools), then:
 ```powershell
