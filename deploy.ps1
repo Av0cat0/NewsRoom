@@ -7,7 +7,7 @@
 # The database is copied first but never put back automatically: that would lose the news saved since.
 param([string]$Ref = "main", [switch]$AllowUnmerged, [string]$TaskName = "NewsRoom")
 $ErrorActionPreference = "Stop"
-$url = "http://localhost:8765"
+$url = "http://127.0.0.1:8765"     # not localhost: looking that up first tries IPv6 and waits
 $data = "$env:USERPROFILE\.newsroom"
 $repo = "$data\repo.git"
 
@@ -29,7 +29,8 @@ function Stop-NewsRoom {
 }
 function Start-Version([string]$Folder) {
     & "$Folder\install_service.ps1" -TaskName $TaskName | Out-Null
-    foreach ($try in 1..30) {
+    $limit = (Get-Date).AddSeconds(40)
+    while ((Get-Date) -lt $limit) {
         Start-Sleep -Seconds 1
         try {
             foreach ($path in "/", "/api/portfolio/summary") { Invoke-WebRequest "$url$path" -UseBasicParsing -TimeoutSec 10 | Out-Null }
