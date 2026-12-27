@@ -6,4 +6,3 @@ python-dotenv>=1.0
 Flask>=3.0
 anthropic>=1.0   # optional: only used when ANTHROPIC_API_KEY is set
 beautifulsoup4>=4.12
-pytest>=8.0

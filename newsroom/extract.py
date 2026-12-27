@@ -38,7 +38,7 @@ bloomberg cnbc forbes techcrunch
 _SUFFIX = ("Ltd|Inc|Corp|Corporation|LLC|PLC|Holdings|Technologies|Pharmaceuticals|Therapeutics|Systems|Networks|Labs|"
            "Software|Semiconductors?|Robotics|Biotech")
 _SUFFIX_SET = {s.lower() for s in _SUFFIX.split("|")}
-_CORP_TAIL = re.compile(rf"\s+(?:Ltd|Inc|Corp|Corporation|LLC|PLC)\.?$", re.I)
+_CORP_TAIL = re.compile(r"\s+(?:Ltd|Inc|Corp|Corporation|LLC|PLC)\.?$", re.I)
 
 _CAP = r"[A-Z][A-Za-z0-9&\-]*(?:['’]s)?"
 _NAME = rf"{_CAP}(?:\s+{_CAP}){{0,3}}"

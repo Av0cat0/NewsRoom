@@ -1,0 +1,4 @@
+# Tools for tests and checks; the service itself needs only requirements.txt
+-r requirements.txt
+pytest>=8.0
+ruff==0.17.8

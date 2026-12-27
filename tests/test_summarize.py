@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from newsroom import summarize
-from newsroom.summarize import MAX_WORDS, Summarizer, Summary, fit, lead_summary, word_count
+from newsroom.summarize import MAX_WORDS, Summarizer, Summary, fit, word_count
 from newsroom.web import create_app
 
 from conftest import fill, make_article as art

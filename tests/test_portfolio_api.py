@@ -1,5 +1,3 @@
-from datetime import date, timedelta
-
 import pytest
 from conftest import fill, make_article
 from portfolio_fakes import FUND_HISTORY, FUND_PAGE, FakeFunder, FakeTheMarker, FakeYahoo, chart
