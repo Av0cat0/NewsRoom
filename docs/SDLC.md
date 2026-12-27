@@ -1,0 +1,51 @@
+# How NewsRoom is developed
+Agents do the work, automated checks decide whether it is acceptable, and the owner approves the intent and the merge.
+This file is the process and its roadmap. Rules and traps for daily work are in `CLAUDE.md`; commands are explained in `README.md`.
+
+## The steps for every change
+1. **Plan.** For anything larger than a small fix, write a short spec first: the goal, what is out of scope, and how we will know it
+   works. The owner approves it before code is written. Put it in the pull request description.
+2. **Branch.** Start from an up-to-date `main`: `git switch main`, `git pull`, `git switch -c short-name`. One topic per branch.
+3. **Build.** Tests come with the change. A bug fix starts with a test that fails.
+4. **Verify.** `python -m pytest -q` and `python -m ruff check .`. For a visible change, also look at it in a browser, on another port
+   with a temporary database. For a change to matching, scoring or advice, compare results before and after on a copy of the real data.
+5. **Pull request.** Say what changed, how it was checked and what was not checked. `tests`, `lint` and `secrets` must pass.
+6. **Review.** A fresh agent session, without the history of the one that wrote the code, looks for bugs and security problems.
+   In Claude Code: `/code-review`.
+7. **Merge.** The owner merges, or tells the agent to merge a named pull request. Approval for one is not approval for the next.
+   When pull requests build on each other, merge the lowest first, then point the next one at `main`.
+8. **Deploy.** After the merge, when the owner asks: `git switch main`, `git pull`, then
+   `powershell -ExecutionPolicy Bypass -File .\deploy.ps1`. Check that the news and portfolio pages open.
+   To go back: `deploy.ps1 -Ref <earlier commit>`.
+9. **Learn.** A mistake that got through becomes a test. If it could catch someone again, add a line under *Traps* in `CLAUDE.md`.
+
+## What needs the owner's word
+| An agent may do by itself | Only when the owner asks |
+|---|---|
+| Branch, edit, test, commit, push a branch, open a pull request | Merge into `main`, deploy, restart the service |
+| Read the live database, or work on a copy | Change or clean the live database (back it up first) |
+| Suggest a new source, package or setting | Spend money, add a paid service, change repository settings or `.env` |
+
+GitHub enforces part of this: `main` accepts only pull requests with passing checks, and refuses force pushes, for everyone.
+The rest is a rule, not a lock: an agent uses the owner's GitHub login, so GitHub cannot tell the two apart.
+
+## Roadmap
+| Step | What | Status |
+|---|---|---|
+| 1 | Foundation: checks on every pull request, pinned packages, `CLAUDE.md`, protected `main` | Built 2026-12-27 |
+| 2 | Live service in its own folder, with `deploy.ps1` and automatic return to the previous version | Built 2026-12-27 |
+| 3 | Evals: about 200 real headlines with hand-checked companies, scored on every change to matching or advice | Proposed, next |
+| 4 | Agent review on every pull request through GitHub (`/install-github-app`) | Proposed |
+| 5 | A daily check of the news and price sources that opens an issue when one breaks | Proposed |
+
+*Proposed* means the owner has not approved it yet. Update this table in the pull request that completes a step.
+
+**Why step 3 is next:** 45 of the 56 stories linked to Teva were wrong while every test passed. Tests check the cases someone thought of;
+a hand-checked sample measures how often the result is right. Every wrong link found later joins the sample.
+
+**Before steps 4 and 5:** the repository is public, so anyone can write an issue or a pull request that an agent would read. Only the
+owner may trigger an agent, workflows get the fewest permissions that work, code from forks never runs with secrets, and agents on GitHub
+never merge or deploy. Both steps use API credit or the owner's Claude plan.
+
+**Left out on purpose:** teams of agents and heavy specification frameworks. For one developer and a project this size they add cost
+and little quality. Reconsider if either changes.

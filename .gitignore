@@ -1,4 +1,5 @@
 .env
+.venv-path
 *.db
 *.log
 __pycache__/

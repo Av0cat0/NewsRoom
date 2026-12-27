@@ -1,6 +1,7 @@
 # Registers NewsRoom as a Windows scheduled task: starts at logon, restarts if it crashes, no time limit.
 # It polls the news every 5 minutes and serves the web UI at http://localhost:8765/ .
-#   Install / update:  powershell -ExecutionPolicy Bypass -File .\install_service.ps1
+# It runs from the folder this script is in. deploy.ps1 calls it for you, from the live folder: use that instead.
+#   Install / update:  powershell -ExecutionPolicy Bypass -File .\deploy.ps1
 #   Remove:            powershell -ExecutionPolicy Bypass -File .\uninstall_service.ps1
 param([string]$TaskName = "NewsRoom")
 $ErrorActionPreference = "Stop"

@@ -104,16 +104,23 @@ reasoning, the risks and a confidence. Click the badge in the grid to see it all
 
 ## Run it as a service (Windows)
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install_service.ps1     # starts at logon, restarts on crash
-powershell -ExecutionPolicy Bypass -File .\uninstall_service.ps1   # stop and remove (data is kept)
+powershell -ExecutionPolicy Bypass -File .\deploy.ps1               # put the latest main live (also the first install)
+powershell -ExecutionPolicy Bypass -File .\deploy.ps1 -Ref 1a2b3c4  # an earlier version, for example to go back
+powershell -ExecutionPolicy Bypass -File .\uninstall_service.ps1    # stop and remove (data is kept)
 ```
-It is a scheduled task running `run_service.ps1` (poller + web UI in one process). The database and log live in
-`%USERPROFILE%\.newsroom\`, not in the project, because the project sits in OneDrive and a live SQLite file must
-not be synced. `python -m newsroom.main` runs the same thing in a console; `--no-web` polls only.
+The service is a scheduled task (poller + web UI in one process) that starts at logon and restarts on a crash. It runs from
+its own copy of the code, so work in this folder never reaches it until you deploy. In `%USERPROFILE%\.newsroom\`:
+- `releases\` - one folder per deployed version, taken from GitHub; `venvs\` - the pinned packages; `repo.git` - the download
+- `newsroom.db`, `newsroom.log` - the data. Not in the project, because it sits in OneDrive and a live SQLite file must not be synced
+- `newsroom.before-deploy.db` - a copy of the database from just before the last deploy
+
+Only merged versions are accepted unless you add `-AllowUnmerged`. If the new version does not answer, the previous one is
+started again. **After changing `.env` here, deploy again**: each version gets its own copy.
+To try changes without touching the service, run the tests; `python -m newsroom.main` in this folder uses the live database and port.
 
 ## Setup
 ```powershell
-pip install -r requirements.txt
+pip install --require-hashes -r requirements-dev.lock
 copy .env.example .env        # SMTP_USER / SMTP_APP_PASSWORD (Gmail app password) / MAIL_TO / TASE_API_KEY
 python -m newsroom.main --test-notify    # sends a test email
 python -m newsroom.main --once --dry-run # one poll, prints the email instead of sending
@@ -173,7 +180,15 @@ Uses the TASE Data Hub "Public Offerings-Online" product (`datawise.tase.co.il`,
 `TASE_API_KEY`). A new company offering shares scores as an IPO, follow-on equity as an offering, bonds lower.
 A prospectus moving from draft to final is a new event. This product does not carry general Maya filings.
 
-## Tests
-`python -m pytest -q`
+## Tests and changes
+How a change goes from idea to live, and the roadmap: [docs/SDLC.md](docs/SDLC.md).
+
+`python -m pytest -q` and `python -m ruff check .` - GitHub runs both, plus a secret scan, on every pull request; `main` only
+accepts pull requests that pass. To change a dependency, edit `requirements.txt` (service) or `requirements-dev.txt` (tools), then:
+```powershell
+pip install uv
+uv pip compile --universal --python-version 3.13 --generate-hashes requirements.txt -o requirements.lock
+uv pip compile --universal --python-version 3.13 --generate-hashes requirements-dev.txt -o requirements-dev.lock
+```
 
 Informational tool only - not financial advice.
