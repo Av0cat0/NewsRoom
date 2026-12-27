@@ -1,0 +1,33 @@
+# What a fund invests in, worked out from its name. Israeli funds publish only the index they follow, so a US ETF on the
+# same index stands in for the look-through (sectors, largest companies). First match wins; edit freely.
+#
+# match:   regex on the lower-case name without quotes (ת"א becomes תא)
+# proxy:   US ETF whose sectors and top holdings are borrowed (only used when the fund has none of its own)
+# region:  shown in the country chart      sector: the whole fund counts as this sector
+rules:
+  - {match: 'כספית|money market|תל גוב|תל בונד|ממשלתי|אגח|שחר|גליל|מקמ|\bbonds?\b|treasury|aggregate|a aaa|aa aaa|a aa ', sector: Bonds & money market}
+  - {match: '(תא|ta|tel aviv).{0,8}(בנקים|bank)|בנקים ישראל', region: Israel, sector: Financial Services}
+  - {match: '(תא|ta|tel aviv).{0,8}(ביטוח|insur|פיננס|financ)', region: Israel, sector: Financial Services}
+  - {match: '(תא|ta|tel aviv).{0,8}(נדלן|בנייה|בניה|real estate|construct)', region: Israel, sector: Real Estate}
+  - {match: '(תא|ta|tel aviv).{0,8}(ביומד|biomed)', region: Israel, sector: Healthcare}
+  - {match: '(תא|ta|tel aviv).{0,8}(נפט|אנרגיה|קלינטק|oil|energy)', region: Israel, sector: Energy}
+  - {match: '(תא|ta|tel aviv).{0,8}(טכנולוג|tech)', region: Israel, sector: Technology}
+  - {match: 's ?& ?p.{0,4}(tech|טכנולוג)', proxy: XLK, region: United States}
+  - {match: 's ?& ?p.{0,4}(financ|פיננס|bank|בנק)', proxy: XLF, region: United States}
+  - {match: 's ?& ?p.{0,4}(health|בריאות)', proxy: XLV, region: United States}
+  - {match: 's ?& ?p.{0,4}(energy|אנרגיה)', proxy: XLE, region: United States}
+  - {match: 's ?& ?p ?500|sp ?500', proxy: VOO, region: United States}
+  - {match: 'nasdaq|נאסדק|נסדק|ndx', proxy: QQQ, region: United States}
+  - {match: 'dow jones|דאו', proxy: DIA, region: United States}
+  - {match: 'russell|ראסל', proxy: IWM, region: United States}
+  - {match: 'semiconductor|שבבים|phlx|sox', proxy: SOXX, region: United States}
+  - {match: 'acwi|all country|total world', proxy: ACWI, region: Global}
+  - {match: 'msci world|עולם|world', proxy: URTH, region: Global}
+  - {match: 'emerging|מתעוררים|שווקים מתפתחים', proxy: IEMG, region: Emerging markets}
+  - {match: 'stoxx|europe|אירופה', proxy: VGK, region: Europe}
+  - {match: '\bdax\b|germany|גרמניה', proxy: EWG, region: Germany}
+  - {match: 'nikkei|topix|japan|יפן|ניקיי', proxy: EWJ, region: Japan}
+  - {match: 'csi ?300|hang seng|china|סין', proxy: MCHI, region: China}
+  - {match: 'nifty|india|הודו', proxy: INDA, region: India}
+  - {match: 'ftse 100|united kingdom', proxy: EWU, region: United Kingdom}
+  - {match: '\bתא\b|\bta ?(35|90|125|sme)\b|tel aviv|ישראל|israel', region: Israel}

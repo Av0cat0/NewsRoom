@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NewsRoom</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E%F0%9F%93%B0%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2230; --muted: #667085; --line: #e3e6ec; --accent: #2457d6;
+    --new: #fff6d6; --good: #0d7a45; --good-bg: #e2f5ea; --bad: #b42318; --bad-bg: #fde8e6;
+    --neutral: #55607a; --neutral-bg: #eceff5; --chip: #eef1f7; --star: #c98a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12151c; --panel: #1a1f29; --ink: #e8ebf2; --muted: #9aa4b8; --line: #2a3140; --accent: #7aa2ff;
+      --new: #3a3417; --good: #5fd39a; --good-bg: #17382a; --bad: #ff8a80; --bad-bg: #40201d;
+      --neutral: #aab4cb; --neutral-bg: #262d3b; --chip: #242b39; --star: #f2c14e; }
+  }
+  :root { --avail: calc(100vw - 64px); }                       /* room for text in the main grid */
+  @media (min-width: 1281px) { :root { --avail: calc(100vw - 464px); } }   /* minus the side grid */
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; padding: 14px 20px 0; }
+  h1 { font-size: 20px; margin: 0; }
+  .menu-btn { align-self: center; width: 32px; height: 32px; margin-right: -8px; border: 1px solid transparent; border-radius: 8px;
+    background: transparent; color: var(--ink); cursor: pointer; display: grid; place-items: center; padding: 0; }
+  .menu-btn:hover, .menu-btn[aria-expanded="true"] { background: var(--chip); border-color: var(--line); }
+  .menu-btn svg { width: 18px; height: 18px; fill: currentColor; }
+  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); z-index: 20; }
+  .menu { position: fixed; top: 0; bottom: 0; left: 0; width: min(280px, 85vw); z-index: 21; background: var(--panel);
+    border-right: 1px solid var(--line); box-shadow: 2px 0 12px rgba(0, 0, 0, .18); padding: 14px 16px; overflow-y: auto;
+    transform: translateX(-100%); visibility: hidden; transition: transform .18s ease, visibility 0s .18s; }
+  .menu.open { transform: none; visibility: visible; transition: transform .18s ease; }
+  .menu-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .menu-head h2 { font-size: 15px; margin: 0; }
+  .menu-close { border: 0; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .menu-close:hover { color: var(--ink); background: var(--chip); }
+  .menu-list { list-style: none; margin: 0; padding: 0; }
+  .menu-list a { display: block; padding: 9px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+  .menu-list a:hover { background: var(--chip); }
+  .menu-list a[aria-current="page"] { background: var(--chip); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .menu, .menu.open { transition: none; } }
+  #status { color: var(--muted); font-size: 13px; }
+  #status b { color: var(--ink); font-weight: 600; }
+  .tabs { display: flex; gap: 4px; padding: 10px 20px 0; align-items: flex-end; }
+  .tab { border: 1px solid var(--line); border-bottom: none; background: transparent; color: var(--muted); cursor: pointer;
+    padding: 7px 14px; border-radius: 8px 8px 0 0; font: inherit; }
+  .tab[aria-selected="true"] { background: var(--panel); color: var(--ink); font-weight: 600; }
+  .jump { display: none; margin-left: auto; padding: 7px 4px; color: var(--accent); text-decoration: none; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: start; border-top: 1px solid var(--line); background: var(--panel); }
+  main { padding: 14px 20px 40px; min-height: 70vh; min-width: 0; border-right: 1px solid var(--line); }
+  aside.side { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 14px 16px 40px; background: var(--panel); }
+  aside.side h2 { font-size: 15px; margin: 0 0 4px; }
+  aside.side h2 .star-mark { color: var(--star); }
+  .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+  @media (max-width: 1280px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    main { border-right: 0; }
+    aside.side { position: static; max-height: none; border-top: 1px solid var(--line); }
+    .jump { display: block; }
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .filters input[type=search], .filters input[list], .filters select {
+    font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+  .filters input[type=search] { width: 220px; }
+  .filters label { color: var(--muted); display: flex; gap: 5px; align-items: center; }
+  .filters button { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent;
+    color: var(--muted); cursor: pointer; }
+  #count { margin-left: auto; color: var(--muted); }
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 940px; }
+  table.side-table { min-width: 0; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+    padding: 6px 8px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; white-space: nowrap; position: sticky; top: 0; background: var(--panel); }
+  th.nosort { cursor: default; }
+  td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.tick { text-align: center; }
+  tr.new td { background: var(--new); }
+  td.time { white-space: nowrap; color: var(--muted); font-size: 13px; }
+  td.title a { color: var(--ink); text-decoration: none; font-weight: 500; }
+  td.title a:hover { color: var(--accent); text-decoration: underline; }
+  td.title small { display: block; color: var(--muted); margin-top: 2px; }
+  td.title .chips { margin-top: 4px; }
+  .chip { display: inline-block; background: var(--chip); border-radius: 10px; padding: 1px 8px; margin: 0 4px 3px 0; font-size: 12px; white-space: nowrap; }
+  .chip.indirect { opacity: .65; font-style: italic; }
+  .none { color: var(--muted); }
+  .badge { display: inline-block; border-radius: 5px; padding: 2px 8px; font-size: 12px; font-weight: 700; letter-spacing: .03em;
+    text-transform: uppercase; cursor: pointer; border: 0; font-family: inherit; }
+  .badge.buy { color: var(--good); background: var(--good-bg); }
+  .badge.sell, .badge.avoid { color: var(--bad); background: var(--bad-bg); }
+  .badge.watch, .badge.hold { color: var(--neutral); background: var(--neutral-bg); }
+  .adv-line { font-size: 12px; color: var(--muted); margin-top: 3px; max-width: 320px; }
+  .star { font-size: 18px; line-height: 1; background: transparent; border: 0; cursor: pointer; color: var(--muted); padding: 2px 4px; border-radius: 4px; }
+  .star:hover { color: var(--star); }
+  .star.on { color: var(--star); }
+  .sumbtn { display: inline-block; margin-top: 5px; font: inherit; font-size: 12px; padding: 1px 10px; border: 1px solid var(--line);
+    border-radius: 12px; background: transparent; color: var(--accent); cursor: pointer; }
+  .sumbtn:hover:not([aria-disabled="true"]) { background: var(--chip); }
+  .sumbtn[aria-disabled="true"] { cursor: progress; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .sumbtn.busy { animation: pulse 1.1s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .sumbtn.busy { animation: none; } }
+  tr.detail td { background: var(--bg); }
+  /* a detail row spans the whole table; sticky keeps its text in view when a narrow screen scrolls the table sideways */
+  .detail-body { display: grid; gap: 6px; max-width: min(900px, var(--avail)); position: sticky; left: 8px; }
+  .side-advice { margin-top: 4px; }
+  .side-advice .adv-line { max-width: none; }
+  .detail-body h4 { margin: 0; font-size: 14px; }
+  .detail-body .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .detail-body p { margin: 0; }
+  .sum-text { max-width: 70ch; line-height: 1.55; }
+  .sum-wait, .sum-fail { color: var(--muted); }
+  .disclaimer { color: var(--muted); font-size: 12px; }
+  .empty { padding: 40px 12px; text-align: center; color: var(--muted); }
+  input[type=checkbox].arch { width: 17px; height: 17px; cursor: pointer; }
+  #toast { position: fixed; right: 16px; bottom: 16px; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px;
+    opacity: 0; transition: opacity .2s; pointer-events: none; max-width: min(460px, calc(100vw - 32px)); }
+  #toast.on { opacity: .92; }
+  @media (max-width: 700px) { header, .tabs, main { padding-left: 12px; padding-right: 12px; } }
+</style>
+</head>
+<body>
+<div class="scrim" id="scrim" hidden></div>
+<nav class="menu" id="menu" aria-label="Menu">
+  <div class="menu-head"><h2>Menu</h2><button class="menu-close" id="menu-close" aria-label="Close menu">×</button></div>
+  <ul class="menu-list">
+    <li><a href="/" aria-current="page">📰 NewsRoom</a></li>
+    <li><a href="/portfolio">📈 Portfolio</a></li>
+  </ul>
+</nav>
+<header>
+  <button class="menu-btn" id="menu-btn" aria-label="Open menu" aria-controls="menu" aria-expanded="false">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="8" cy="13" r="1.5"/></svg>
+  </button>
+  <h1>NewsRoom</h1>
+  <div id="status">Loading…</div>
+</header>
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" id="tab-news" aria-selected="true">News <span id="n-news"></span></button>
+  <button class="tab" role="tab" id="tab-archive" aria-selected="false">Archive <span id="n-archive"></span></button>
+  <a class="jump" href="#side">★ Highlighted <span id="n-hl-jump"></span></a>
+</div>
+<div class="layout">
+<main>
+  <div class="filters">
+    <input type="search" id="f-q" placeholder="Search title…" aria-label="Search title">
+    <select id="f-sector" aria-label="Sector"><option value="">All sectors</option></select>
+    <input list="company-list" id="f-company" placeholder="Company…" aria-label="Company" autocomplete="off">
+    <datalist id="company-list"></datalist>
+    <select id="f-event" aria-label="Event"><option value="">All events</option></select>
+    <select id="f-source" aria-label="Source"><option value="">All sources</option></select>
+    <select id="f-days" aria-label="Time window">
+      <option value="0.0417">Last hour</option><option value="0.25">Last 6 hours</option>
+      <option value="1">Last 24 hours</option><option value="2" selected>Last 48 hours</option>
+    </select>
+    <select id="f-advice" aria-label="Advice"><option value="">Any advice</option><option value="buy">Buy</option>
+      <option value="avoid,sell">Avoid / sell</option><option value="watch,hold">Watch / hold</option></select>
+    <label><input type="checkbox" id="f-linked"> Has a company</label>
+    <label id="noise-label"><input type="checkbox" id="f-noise"> Show filtered-out items</label>
+    <button id="f-reset" type="button">Reset</button>
+    <span id="count"></span>
+  </div>
+  <div class="wrap"><table>
+    <thead><tr id="head"></tr></thead>
+    <tbody id="body"></tbody>
+  </table></div>
+  <div class="empty" id="empty" hidden></div>
+  <p class="disclaimer">Advice and summaries are generated automatically from the text and are informational only - not personal financial advice. Check prices and the original source before acting.</p>
+</main>
+<aside class="side" id="side" aria-labelledby="side-title">
+  <h2 id="side-title"><span class="star-mark">★</span> Highlighted <span id="n-hl"></span></h2>
+  <p class="hint" id="side-hint"></p>
+  <div class="wrap"><table class="side-table">
+    <thead><tr id="side-head"></tr></thead>
+    <tbody id="side-body"></tbody>
+  </table></div>
+  <div class="empty" id="side-empty" hidden></div>
+</aside>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage may be blocked */ } },
+};
+
+const state = {
+  tab: "news", rows: { news: [], archive: [], side: [] }, known: new Set(), firstLoad: true, newUids: new Map(),
+  sort: store.get("sort", { key: "when", dir: -1 }), refresh: 60, autoHours: 48, maxWords: 110,
+  open: new Set(),        // uids whose advice details are shown
+  sumOpen: new Set(),     // uids whose summary is shown
+  sumBusy: new Set(),     // summaries being written right now
+  sumFail: new Map(),     // uid -> why the last attempt failed
+  sumData: new Map(),     // uid -> summary received on this page (rows only carry it after the next load)
+};
+const GRID_COLS = [["company", "Company", true], ["sector", "Sector", true], ["event", "Event", true],
+                   ["score", "Score", true], ["advice", "Advice", true]];
+const COLS = {
+  news: [["hl", "Highlight", false], ["arch", "Archive", false], ["when", "Time", true], ["title", "Title", true], ...GRID_COLS],
+  archive: [["hl", "Highlight", false], ["arch", "Restore", false], ["when", "Archived", true], ["title", "Title", true], ...GRID_COLS],
+  side: [["hl", "Remove", false], ["title", "Highlighted news", false], ["score", "Score", false]],
+};
+const EVENTS = { exit_acquisition: "M&A / exit", ipo: "IPO", funding_round: "Funding", market_entry: "Market entry",
+  phase_change: "Phase change", distress: "Distress", vc_fund: "VC fund", public_offering: "TASE offering", general_news: "News" };
+const FAIL = {
+  no_text: "No article text could be retrieved for this item (the site may not allow automated readers, or the link is an aggregator redirect), so there is nothing to summarize. Open the original link to read it.",
+  error: "The summary could not be created right now. Try again in a moment.",
+};
+
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null) e.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return e;
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 3200); }
+function ago(iso) {
+  if (!iso) return "";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 90) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago";
+  if (s < 86400) return Math.round(s / 3600) + " h ago"; return Math.round(s / 86400) + " d ago";
+}
+const when = (r) => r.archived_at || r.published || r.fetched_at;
+const directSectors = (r) => (r.sectors.some((s) => s.relation === "direct") ? r.sectors.filter((s) => s.relation === "direct") : r.sectors);
+const primarySector = (r) => (r.sectors.find((s) => s.relation === "direct") || r.sectors[0] || {}).name || "";
+const summaryOf = (r) => state.sumData.get(r.uid) || r.summary || null;
+const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "#");   // a feed must not be able to plant a javascript: link
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  if (!res.ok) throw new Error(path + " -> " + res.status);
+  return res.json();
+}
+
+// ---- data ------------------------------------------------------------------------------------
+async function load() {
+  const days = $("f-days").value, noise = $("f-noise").checked ? 1 : 0;
+  const [news, side, arch, st] = await Promise.all([api(`/api/news?days=${days}&noise=${noise}`), api("/api/highlights"),
+                                                    api("/api/archive"), api("/api/status")]);
+  const fresh = news.rows.filter((r) => !state.known.has(r.uid));
+  if (!state.firstLoad && fresh.length) {
+    fresh.forEach((r) => state.newUids.set(r.uid, Date.now()));
+    toast(fresh.length + " new item" + (fresh.length > 1 ? "s" : ""));
+  }
+  [news.rows, side.rows, arch.rows].forEach((rows) => rows.forEach((r) => state.known.add(r.uid)));   // seen anywhere = not new
+  state.firstLoad = false;
+  state.rows.news = news.rows; state.rows.side = side.rows; state.rows.archive = arch.rows;
+  state.refresh = st.refresh_seconds || 60; state.autoHours = st.auto_archive_hours || 48; state.maxWords = st.summary_max_words || 110;
+  $("n-news").textContent = "(" + news.rows.length + ")"; $("n-archive").textContent = "(" + arch.rows.length + ")";
+  $("n-hl").textContent = $("n-hl-jump").textContent = "(" + side.rows.length + ")";
+  $("side-hint").textContent = `Highlighted news stays here and is not archived after ${state.autoHours} h. Click ★ to release it.`;
+  const last = st.last_poll ? new Date(st.last_poll) : null;
+  const next = last ? new Date(last.getTime() + st.poll_minutes * 60000) : null;
+  const status = $("status"); status.textContent = "";
+  const hm = { hour: "2-digit", minute: "2-digit" };
+  if (last) status.append("Last poll ", el("b", { text: last.toLocaleTimeString([], hm) }),
+    ` (+${st.last_poll_new} new) · every ${st.poll_minutes} min · next ≈ `, el("b", { text: next.toLocaleTimeString([], hm) }),
+    ` · news older than ${state.autoHours} h is archived automatically`, st.llm ? " · advice: Claude" : " · advice: rules");
+  else status.textContent = "Waiting for the first poll…";
+  fillFacets(); render();
+}
+
+function fillFacets() {
+  const all = state.rows.news.concat(state.rows.archive, state.rows.side);
+  const fill = (sel, values, label) => {
+    const keep = sel.value; sel.length = 1;
+    [...values].sort((a, b) => a.localeCompare(b)).forEach((v) => sel.append(el("option", { value: v, text: label ? label(v) : v })));
+    sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "";
+  };
+  fill($("f-sector"), new Set(all.flatMap((r) => r.sectors.map((s) => s.name))));
+  fill($("f-event"), new Set(all.map((r) => r.event_type).filter(Boolean)), (v) => EVENTS[v] || v);
+  fill($("f-source"), new Set(all.map((r) => r.source).filter(Boolean)));
+  const dl = $("company-list"); dl.textContent = "";
+  [...new Set(all.flatMap((r) => r.companies.map((c) => c.name)))].sort().forEach((n) => dl.append(el("option", { value: n })));
+}
+
+// ---- filtering, sorting ------------------------------------------------------------------------
+function filtered() {
+  const q = $("f-q").value.trim().toLowerCase(), sector = $("f-sector").value, company = $("f-company").value.trim().toLowerCase();
+  const event = $("f-event").value, source = $("f-source").value, advice = $("f-advice").value.split(",").filter(Boolean);
+  const linked = $("f-linked").checked, cutoff = Date.now() - parseFloat($("f-days").value) * 86400000;
+  const list = state.rows[state.tab].filter((r) => {
+    if (state.tab === "news" && new Date(when(r)).getTime() < cutoff) return false;
+    if (q && !r.title.toLowerCase().includes(q)) return false;
+    if (sector && !r.sectors.some((s) => s.name === sector)) return false;
+    if (company && !r.companies.some((c) => c.name.toLowerCase().includes(company))) return false;
+    if (event && r.event_type !== event) return false;
+    if (source && r.source !== source) return false;
+    if (advice.length && !(r.advice && advice.includes(r.advice.action))) return false;
+    if (linked && !r.companies.length) return false;
+    return true;
+  });
+  const { key, dir } = state.sort;
+  const val = { when: (r) => new Date(when(r)).getTime(), title: (r) => r.title.toLowerCase(), score: (r) => r.score || 0,
+    company: (r) => (r.companies[0] || {}).name || "~", sector: (r) => primarySector(r) || "~", event: (r) => r.event_type || "",
+    advice: (r) => (r.advice ? r.advice.action : "~") }[key] || (() => 0);
+  return list.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : 0) * dir);
+}
+
+// ---- rendering ---------------------------------------------------------------------------------
+function chips(items) {
+  if (!items.length) return el("span", { class: "none", text: "-" });
+  return items.map((c) => el("span", { class: "chip" + (c.relation === "indirect" ? " indirect" : ""), title: c.relation, text: c.name }));
+}
+function adviceCell(r) {
+  const a = r.advice; if (!a) return el("span", { class: "none", text: "-" });
+  const open = state.open.has(r.uid);
+  return [el("button", { class: "badge " + a.action, type: "button", "data-key": "adv:" + r.uid, "aria-expanded": String(open), title: "Show details",
+    onclick: () => { open ? state.open.delete(r.uid) : state.open.add(r.uid); render(); } }, a.action + (open ? " ▴" : " ▾")),
+    el("div", { class: "adv-line", dir: "auto", text: a.headline })];
+}
+function adviceRow(kind, r) {
+  const a = r.advice, pct = Math.round((a.confidence || 0) * 100);
+  const inst = (a.instruments || []).map((i) => el("span", { class: "chip" }, el("b", { text: i.action.toUpperCase() + " " }),
+    (i.symbol || i.name) + (i.symbol && i.name && i.name !== i.symbol ? " - " + i.name : "") + (i.market ? " (" + i.market + ")" : "")));
+  return el("tr", { class: "detail" }, el("td", { colspan: COLS[kind].length }, el("div", { class: "detail-body" },
+    el("h4", { dir: "auto", text: a.headline }),
+    inst.length ? el("div", {}, el("span", { class: "k", text: "Instruments  " }), inst) : null,
+    el("div", {}, el("span", { class: "k", text: "Why  " }), a.rationale),
+    el("div", {}, el("span", { class: "k", text: "Risks  " }), a.risks),
+    el("div", { class: "disclaimer", text: `Confidence ${pct}% · horizon ${a.horizon || "n/a"} · source ${a.source} · informational only, not financial advice.` }))));
+}
+
+// The summary button: inline with the item it acts on, answers at once (busy state), plain error with a retry.
+// While busy it is aria-disabled and ignores clicks rather than `disabled`, so it keeps keyboard focus.
+function summaryButton(r) {
+  const busy = state.sumBusy.has(r.uid), has = !!summaryOf(r), open = state.sumOpen.has(r.uid);
+  const label = busy ? "Summarizing…" : has ? (open ? "Hide summary" : "Show summary") : state.sumFail.has(r.uid) ? "Try again" : "Summarize";
+  return el("button", { type: "button", class: "sumbtn" + (busy ? " busy" : ""), "data-key": "sum:" + r.uid,
+    "aria-disabled": busy ? "true" : false, "aria-busy": busy ? "true" : false, "aria-expanded": has ? String(open) : false,
+    onclick: () => onSummary(r) }, label);
+}
+function sourceLabel(s) {
+  const who = s.source.startsWith("llm:") ? "written by " + s.source.slice(4) : "the first sentences of the text (no AI key is set)";
+  return who + (s.basis === "feed" ? " · from the feed's excerpt" : " · from the article page");
+}
+function summaryRow(kind, r) {
+  const s = summaryOf(r);
+  let body;
+  if (state.sumBusy.has(r.uid)) body = el("p", { class: "sum-wait", text: "Reading the article and summarizing…" });
+  else if (s) body = [el("p", { class: "sum-text", dir: "auto", text: s.text }),
+    el("div", { class: "disclaimer", text: `${s.words} words (limit ${state.maxWords}) · ${sourceLabel(s)} · machine-generated: check the original.` })];
+  else body = el("p", { class: "sum-fail", text: FAIL[state.sumFail.get(r.uid)] || FAIL.error });
+  return el("tr", { class: "detail" }, el("td", { colspan: COLS[kind].length },
+    el("div", { class: "detail-body", role: "region", "aria-label": "Summary" }, body)));
+}
+async function onSummary(r) {
+  const uid = r.uid;
+  if (state.sumBusy.has(uid)) return;                                                       // one request per item at a time
+  if (summaryOf(r)) { state.sumOpen.has(uid) ? state.sumOpen.delete(uid) : state.sumOpen.add(uid); render(); return; }
+  state.sumFail.delete(uid); state.sumBusy.add(uid); state.sumOpen.add(uid); render();      // feedback before the network answers
+  try {
+    const res = await api("/api/summarize", { uid });
+    if (res.summary) { state.sumData.set(uid, res.summary); toast(`Summary ready (${res.summary.words} words)`); }
+    else { state.sumFail.set(uid, res.reason || "error"); toast("There is nothing to summarize for this item"); }
+  } catch (e) { state.sumFail.set(uid, "error"); toast("Could not summarize - try again"); }
+  finally { state.sumBusy.delete(uid); render(); }
+}
+
+function starCell(r, on) {
+  const label = on ? "Remove highlight" : "Highlight this news";
+  return el("td", { class: "tick" }, el("button", { type: "button", class: "star" + (on ? " on" : ""), "data-key": "hl:" + r.uid,
+    "aria-pressed": String(on), "aria-label": label, title: on ? label : "Highlight: moves to the side grid and is kept past the automatic archive",
+    onclick: () => setHighlight(r.uid, !on) }, on ? "★" : "☆"));
+}
+function titleCell(kind, r, isNew) {
+  const meta = [r.source, isNew ? "new" : "", r.relevant === 0 ? "filtered out" : "",
+    kind === "archive" && r.reason === "auto" ? "archived automatically" : "", kind === "side" ? ago(r.published || r.fetched_at) : ""].filter(Boolean);
+  return el("td", { class: "title" },
+    el("a", { href: safeUrl(r.url), target: "_blank", rel: "noopener noreferrer", dir: "auto", text: r.title }),
+    el("small", { text: meta.join(" · ") }),
+    kind === "side" ? el("div", { class: "chips" }, chips(r.companies), r.sectors.length ? chips(directSectors(r)) : null) : null,
+    kind === "side" ? el("div", { class: "side-advice" }, adviceCell(r)) : null,      // the side grid is narrow: advice sits under the title
+    summaryButton(r));
+}
+function rowCells(kind, r, isNew) {
+  if (kind === "side") return [starCell(r, true), titleCell(kind, r, false), el("td", {}, r.score == null ? "-" : r.score)];
+  return [starCell(r, false),
+    el("td", {}, el("input", { type: "checkbox", class: "arch", "data-key": "arch:" + r.uid, checked: kind === "archive",
+      "aria-label": kind === "news" ? "Archive this news" : "Restore this news", onchange: (e) => toggleArchive(r.uid, e.target) })),
+    el("td", { class: "time", title: new Date(when(r)).toLocaleString() }, ago(when(r))),
+    titleCell(kind, r, isNew),
+    el("td", {}, chips(r.companies)), el("td", {}, chips(directSectors(r))),
+    el("td", {}, EVENTS[r.event_type] || r.event_type || "-"),
+    el("td", {}, r.score == null ? "-" : r.score), el("td", {}, adviceCell(r))];
+}
+function fillGrid(kind, head, body, rows, sortable) {
+  head.textContent = "";
+  COLS[kind].forEach(([key, label, canSort]) => {
+    const sorted = sortable && state.sort.key === key;
+    const th = el("th", { class: sortable && canSort ? "" : "nosort", "aria-sort": sorted ? (state.sort.dir > 0 ? "ascending" : "descending") : false },
+      label + (sorted ? (state.sort.dir > 0 ? " ▲" : " ▼") : ""));
+    if (sortable && canSort) th.addEventListener("click", () => {
+      state.sort = state.sort.key === key ? { key, dir: -state.sort.dir } : { key, dir: key === "when" || key === "score" ? -1 : 1 };
+      store.set("sort", state.sort); render();
+    });
+    head.append(th);
+  });
+  body.textContent = "";
+  const now = Date.now();
+  for (const r of rows) {
+    const isNew = kind === "news" && state.newUids.has(r.uid) && now - state.newUids.get(r.uid) < 600000;
+    body.append(el("tr", { class: isNew ? "new" : "" }, rowCells(kind, r, isNew)));
+    if (r.advice && state.open.has(r.uid)) body.append(adviceRow(kind, r));
+    if (state.sumOpen.has(r.uid)) body.append(summaryRow(kind, r));
+  }
+}
+function render() {
+  const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+  const rows = filtered();
+  fillGrid(state.tab, $("head"), $("body"), rows, true);
+  $("count").textContent = rows.length + " of " + state.rows[state.tab].length + " shown";
+  const empty = $("empty"); empty.hidden = rows.length > 0;
+  empty.textContent = state.rows[state.tab].length ? "Nothing matches these filters." :
+    state.tab === "news" ? "No news yet - the first poll fills this in." :
+      `Nothing archived yet. Tick a news row's checkbox to archive it; news older than ${state.autoHours} h is archived automatically.`;
+  $("noise-label").hidden = state.tab !== "news";
+  fillGrid("side", $("side-head"), $("side-body"), state.rows.side, false);
+  const sideEmpty = $("side-empty"); sideEmpty.hidden = state.rows.side.length > 0;
+  sideEmpty.textContent = "Nothing highlighted. Click ☆ on a news row to keep it here instead of letting it be archived.";
+  $("side-head").parentElement.parentElement.hidden = state.rows.side.length === 0;
+  if (active) {            // the grids are rebuilt on every change: give keyboard focus back to the same control
+    const again = document.querySelector(`[data-key="${CSS.escape(active)}"]`);
+    if (again && !again.disabled) again.focus();
+  }
+}
+
+async function toggleArchive(uid, box) {
+  const toArchive = state.tab === "news";
+  box.disabled = true;
+  try {
+    const res = await api(toArchive ? "/api/archive" : "/api/unarchive", { uid });
+    toast(toArchive ? "Archived" : (res.to || {})[uid] === "highlights"
+      ? `Older than ${state.autoHours} h, so it was restored as highlighted (otherwise it would be archived again)` : "Restored to news");
+    await load();
+  } catch (e) { box.checked = !toArchive; box.disabled = false; toast("Could not save - is the service running?"); }
+}
+async function setHighlight(uid, on) {
+  try {
+    const res = await api(on ? "/api/highlight" : "/api/unhighlight", { uid });
+    toast(on ? "Highlighted - moved to the side grid"
+      : (res.to || {})[uid] === "archive" ? `Highlight removed - older than ${state.autoHours} h, so it was archived` : "Highlight removed");
+    await load();
+  } catch (e) { toast("Could not save - is the service running?"); }
+}
+
+// ---- wiring ------------------------------------------------------------------------------------
+const saved = store.get("filters", {});
+for (const id of ["f-q", "f-sector", "f-company", "f-event", "f-source", "f-days", "f-advice"]) if (saved[id] != null) $(id).value = saved[id];
+if ($("f-days").selectedIndex < 0) $("f-days").value = "2";          // a window from an older version no longer exists
+for (const id of ["f-linked", "f-noise"]) if (saved[id]) $(id).checked = true;
+function saveFilters() {
+  const f = {}; for (const id of ["f-q", "f-sector", "f-company", "f-event", "f-source", "f-days", "f-advice"]) f[id] = $(id).value;
+  for (const id of ["f-linked", "f-noise"]) f[id] = $(id).checked; store.set("filters", f);
+}
+for (const id of ["f-q", "f-sector", "f-company", "f-event", "f-source", "f-advice", "f-linked"]) {
+  $(id).addEventListener("input", () => { saveFilters(); render(); });
+}
+for (const id of ["f-days", "f-noise"]) $(id).addEventListener("change", () => { saveFilters(); load().catch(() => {}); });
+$("f-reset").addEventListener("click", () => {
+  for (const id of ["f-q", "f-sector", "f-company", "f-event", "f-source", "f-advice"]) $(id).value = "";
+  $("f-linked").checked = false; $("f-noise").checked = false; $("f-days").value = "2"; saveFilters(); load().catch(() => {});
+});
+function setTab(t) {
+  state.tab = t;
+  $("tab-news").setAttribute("aria-selected", t === "news"); $("tab-archive").setAttribute("aria-selected", t === "archive");
+  render();
+}
+$("tab-news").addEventListener("click", () => setTab("news"));
+$("tab-archive").addEventListener("click", () => setTab("archive"));
+
+function setMenu(open) {
+  $("menu").classList.toggle("open", open); $("scrim").hidden = !open;
+  $("menu-btn").setAttribute("aria-expanded", open); $("menu-btn").setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  if (open) $("menu-close").focus(); else $("menu-btn").focus();
+}
+$("menu-btn").addEventListener("click", () => setMenu($("menu-btn").getAttribute("aria-expanded") !== "true"));
+$("menu-close").addEventListener("click", () => setMenu(false));
+$("scrim").addEventListener("click", () => setMenu(false));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("menu").classList.contains("open")) setMenu(false); });
+
+async function loop() {
+  try { await load(); } catch (e) { $("status").textContent = "Cannot reach the NewsRoom service - retrying…"; }
+  setTimeout(loop, state.refresh * 1000);
+}
+loop();
+</script>
+</body>
+</html>

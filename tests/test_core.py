@@ -1,28 +1,12 @@
-from datetime import datetime, timezone
-
 from newsroom.classify import classify, extract_amount_usd
-from newsroom.main import load_config
-from newsroom.models import Article
-from newsroom.scoring import build_signal
-from newsroom.storage import Store
 
-CFG = load_config()
+from conftest import make_article as art
 
 
-def art(title, general=False, cred=1.0, summary=""):
-    return Article("t", title, "https://x/" + title[:10], datetime.now(timezone.utc), summary, general, cred)
-
-
-def test_english_exit():
+def test_event_classification():
     assert classify("Google to acquire Israeli cyber startup Wiz for $32 billion")[0] == "exit_acquisition"
-
-
-def test_hebrew_exit_and_funding():
     assert classify("חברת סייבר ישראלית נרכשת תמורת 500 מיליון דולר")[0] == "exit_acquisition"
     assert classify("הסטארטאפ גייס 40 מיליון דולר בסבב סדרה ב'")[0] == "funding_round"
-
-
-def test_ipo_and_distress():
     assert classify("Israeli fintech files for IPO on Nasdaq")[0] == "ipo"
     assert classify("Startup lays off 30% of staff")[0] == "distress"
 
@@ -34,33 +18,24 @@ def test_amounts():
     assert extract_amount_usd("no money here") is None
 
 
-def test_irrelevant_news_ignored():
-    assert build_signal(art("Weather forecast: sunny weekend"), CFG) is None
+def test_noise_is_dropped_but_business_events_are_kept(signal):
+    assert signal(art("Weather forecast: sunny weekend")) is None          # no company, sector or event
+    assert signal(art("רכישת בית בתל אביב")) is None
+    s = signal(art("Two European firms agree to a merger"))                 # an event, no company name to extract
+    assert s is not None and s.event_type == "exit_acquisition" and s.links == []
 
 
-def test_general_news_needs_tech_context():
-    assert build_signal(art("רכישת בית בתל אביב", general=True), CFG) is None
-    assert build_signal(art("רכישת סטארטאפ סייבר ב-300 מיליון דולר", general=True), CFG) is not None
+def test_big_exit_in_a_sector_outranks_small_funding(signal):
+    big = signal(art("Google to acquire Israeli cyber startup Wiz for $32 billion"))
+    small = signal(art("Israeli cyber startup raises $3 million seed round"))
+    assert big.event_type == "exit_acquisition" and big.score > small.score
+    assert any(l.kind == "sector" and l.id == "tech" for l in big.links)
 
 
-def test_big_exit_is_instant_and_small_funding_is_not():
-    big = build_signal(art("Google to acquire Wiz for $32 billion"), CFG)
-    assert big.tier == "instant"
-    small = build_signal(art("Startup raises $3 million seed round"), CFG)
-    assert small.tier in ("digest", "log")
-    assert small.score < big.score
-
-
-def test_watchlist_lowers_bar():
-    s = build_signal(art("Monday.com expands to new market in Japan"), CFG)
-    assert s.watchlist_hits and s.tier == "instant"
-
-
-def test_story_dedupe(tmp_path):
-    st = Store(str(tmp_path / "t.db"))
-    a1 = art("Google to acquire Wiz for $32 billion")
-    s1 = build_signal(a1, CFG)
-    st.save(a1, s1)
-    st.mark_alerted(a1.uid)
-    assert st.is_duplicate_story("Google to acquire Wiz for $32 billion - report", s1.event_type)
-    assert not st.is_duplicate_story("Startup X raises Series B", "funding_round")
+def test_story_dedupe(app, signal):
+    a = art("Elbit Systems wins $500 million defense contract")
+    s = signal(a)
+    app.store.save(a, s)
+    app.store.mark_emailed([a.uid])
+    assert app.store.is_duplicate_story("Elbit Systems wins $500 million defense contract - report", s.event_type)
+    assert not app.store.is_duplicate_story("Startup X raises Series B", "funding_round")

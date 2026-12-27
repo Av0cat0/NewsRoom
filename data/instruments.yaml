@@ -1,0 +1,100 @@
+# What the advice can point at. Edit freely. Verify every symbol before trading - this is a convenience map,
+# not a data feed, and a company missing from it simply gets advice without a ticker.
+#
+# companies: key = company id from universe.csv OR the lower-case name seen in headlines.
+#   symbol  - main ticker      market - where it trades      private: true - not tradable (use `proxies`)
+companies:
+  # --- TASE-listed (seed ids) ---
+  leumi:        {symbol: LUMI,  market: TASE}
+  hapoalim:     {symbol: POLI,  market: TASE}
+  discount:     {symbol: DSCT,  market: TASE}
+  mizrahi:      {symbol: MZTF,  market: TASE}
+  phoenix:      {symbol: PHOE,  market: TASE}
+  harel:        {symbol: HARL,  market: TASE}
+  clal:         {symbol: CLIS,  market: TASE}
+  migdal:       {symbol: MGDL,  market: TASE}
+  azrieli:      {symbol: AZRG,  market: TASE}
+  melisron:     {symbol: MLSR,  market: TASE}
+  big:          {symbol: BIG,   market: TASE}
+  amot:         {symbol: AMOT,  market: TASE}
+  shufersal:    {symbol: SHUF,  market: TASE}
+  strauss:      {symbol: STRS,  market: TASE}
+  bezeq:        {symbol: BEZQ,  market: TASE}
+  partner:      {symbol: PTNR,  market: "TASE / Nasdaq"}
+  cellcom:      {symbol: CEL,   market: "TASE / NYSE"}
+  energix:      {symbol: ENRG,  market: TASE}
+  enlight:      {symbol: ENLT,  market: "TASE / Nasdaq"}
+  israel_corp:  {symbol: ILCO,  market: TASE}
+  delek_group:  {symbol: DLEKG, market: TASE}
+  # --- Israeli names dual-listed in the US ---
+  teva:         {symbol: TEVA,  market: "NYSE / TASE"}
+  nice:         {symbol: NICE,  market: "Nasdaq / TASE"}
+  icl:          {symbol: ICL,   market: "NYSE / TASE"}
+  elbit:        {symbol: ESLT,  market: "Nasdaq / TASE"}
+  nova:         {symbol: NVMI,  market: "Nasdaq / TASE"}
+  tower:        {symbol: TSEM,  market: "Nasdaq / TASE"}
+  camtek:       {symbol: CAMT,  market: "Nasdaq / TASE"}
+  ormat:        {symbol: ORA,   market: "NYSE / TASE"}
+  perrigo:      {symbol: PRGO,  market: NYSE}
+  gilat:        {symbol: GILT,  market: "Nasdaq / TASE"}
+  nayax:        {symbol: NYAX,  market: "Nasdaq / TASE"}
+  ituran:       {symbol: ITRN,  market: "Nasdaq / TASE"}
+  magic:        {symbol: MGIC,  market: "Nasdaq / TASE"}
+  kenon:        {symbol: KEN,   market: "NYSE / TASE"}
+  zim:          {symbol: ZIM,   market: "NYSE / TASE"}
+  el_al:        {symbol: ELAL,  market: TASE}
+  # --- Israeli tech listed abroad (found in headlines by name) ---
+  "check point":   {symbol: CHKP, market: Nasdaq}
+  cyberark:        {symbol: CYBR, market: Nasdaq}
+  wix:             {symbol: WIX,  market: Nasdaq}
+  "monday.com":    {symbol: MNDY, market: Nasdaq}
+  fiverr:          {symbol: FVRR, market: NYSE}
+  taboola:         {symbol: TBLA, market: Nasdaq}
+  solaredge:       {symbol: SEDG, market: Nasdaq}
+  mobileye:        {symbol: MBLY, market: Nasdaq}
+  # --- Global names that move Israeli tech ---
+  nvidia:          {symbol: NVDA, market: Nasdaq}
+  "נבידיה":        {symbol: NVDA, market: Nasdaq}
+  "אנבידיה":       {symbol: NVDA, market: Nasdaq}
+  google:          {symbol: GOOGL, market: Nasdaq}
+  alphabet:        {symbol: GOOGL, market: Nasdaq}
+  microsoft:       {symbol: MSFT, market: Nasdaq}
+  apple:           {symbol: AAPL, market: Nasdaq}
+  amazon:          {symbol: AMZN, market: Nasdaq}
+  meta:            {symbol: META, market: Nasdaq}
+  tesla:           {symbol: TSLA, market: Nasdaq}
+  intel:           {symbol: INTC, market: Nasdaq}
+  amd:             {symbol: AMD,  market: Nasdaq}
+  tsmc:            {symbol: TSM,  market: NYSE}
+  mongodb:         {symbol: MDB,  market: Nasdaq}
+  "palo alto networks": {symbol: PANW, market: Nasdaq}
+  crowdstrike:     {symbol: CRWD, market: Nasdaq}
+  snowflake:       {symbol: SNOW, market: NYSE}
+  # --- Not tradable: advice points at the listed investors / peers instead ---
+  anthropic:       {private: true, proxies: [AMZN, GOOGL]}
+  "אנתרופיק":      {private: true, proxies: [AMZN, GOOGL]}
+  openai:          {private: true, proxies: [MSFT]}
+  wiz:             {private: true, proxies: [GOOGL]}
+
+# Sector -> funds that give diversified exposure. US-listed tickers are real; the TASE entries are index
+# trackers described generically because the fund names/tickers change - pick the one your broker offers.
+sector_etfs:
+  banks:              [{symbol: XLF, name: US Financials}, {name: "TA-35 / TA-125 index tracker (TASE)"}]
+  insurance_finance:  [{symbol: XLF, name: US Financials}, {name: "TA-125 index tracker (TASE)"}]
+  real_estate:        [{symbol: VNQ, name: US Real Estate}, {name: "TA-Real-Estate index tracker (TASE)"}]
+  energy_oil_gas:     [{symbol: XLE, name: US Energy}]
+  power_renewables:   [{symbol: ICLN, name: Global Clean Energy}, {symbol: TAN, name: Solar}]
+  tech:               [{symbol: QQQ, name: Nasdaq-100}, {symbol: XLK, name: US Technology}, {symbol: ISRA, name: Israel Tech (VanEck)}]
+  semis_electronics:  [{symbol: SMH, name: Semiconductors}, {symbol: SOXX, name: Semiconductors}]
+  defense_aero:       [{symbol: ITA, name: US Aerospace & Defense}, {symbol: XAR, name: Aerospace & Defense}]
+  pharma_health:      [{symbol: XLV, name: US Health Care}, {symbol: IBB, name: Biotech}]
+  retail_consumer:    [{symbol: XLY, name: Consumer Discretionary}, {symbol: XLP, name: Consumer Staples}]
+  food_bev:           [{symbol: XLP, name: Consumer Staples}]
+  telecom_media:      [{symbol: XLC, name: Communication Services}]
+  construction_infra: [{symbol: PAVE, name: US Infrastructure}, {symbol: XLI, name: US Industrials}]
+  industry_materials: [{symbol: XLB, name: US Materials}, {symbol: XLI, name: US Industrials}]
+  transport_logistics: [{symbol: IYT, name: US Transportation}]
+  holdings:           [{name: "TA-125 index tracker (TASE)"}]
+
+# Broad Israel exposure, used when a story is about the Israeli market as a whole.
+israel_broad: [{symbol: EIS, name: iShares MSCI Israel}, {symbol: ISRA, name: VanEck Israel}, {name: "TA-35 index tracker (TASE)"}]

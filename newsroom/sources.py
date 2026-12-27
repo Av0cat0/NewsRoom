@@ -35,7 +35,7 @@ def fetch_feed(src: dict, client: httpx.Client) -> list[Article]:
         summary = _TAGS.sub(" ", e.get("summary", ""))[:600].strip()
         out.append(Article(
             source=src["name"], title=title, url=link, published=_published(e), summary=summary,
-            general_news=src.get("general", False), credibility=src.get("credibility", 1.0)))
+            credibility=src.get("credibility", 1.0)))
     return out
 
 

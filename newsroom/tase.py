@@ -49,7 +49,7 @@ def upcoming_articles(data: dict, credibility: float) -> list[Article]:
         sec = ", ".join(sorted({str(s.get("securityType")) for s in it.get("securitiesTypes", []) if s.get("securityType")}))
         title = f"TASE upcoming {kind}: {name}" + (f" - {draft}" if draft else "") + (f" [{sec}]" if sec else "")
         url = it.get("linkToProspectus") or MAYA_REPORT.format(it["mayaReportId"])
-        out.append(Article("TASE Offerings", title, url, credibility=credibility,
+        out.append(Article("TASE Offerings", title, url, credibility=credibility, issuer=name,
                            preset=(etype, weight, f"TASE pipeline: {kind}. Early look before it prices.")))
     return out
 
@@ -69,7 +69,7 @@ def open_articles(data: dict, credibility: float) -> list[Article]:
         name = it.get("issuerName") or "Unknown issuer"
         title = f"TASE OPEN {kind}: {name} - {it.get('offeringType', '')}, closes {str(it.get('offerEndsAt', ''))[:16]}"
         url = it.get("linkToOfferReport") or MAYA_REPORT.format(it.get("offerNumber"))
-        out.append(Article("TASE Offerings", title, url, credibility=credibility,
+        out.append(Article("TASE Offerings", title, url, credibility=credibility, issuer=name,
                            preset=(etype, weight, f"Offering is open for bids now ({kind}).")))
     return out
 

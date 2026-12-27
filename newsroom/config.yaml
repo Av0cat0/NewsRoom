@@ -1,28 +1,73 @@
-poll_minutes: 10
-digest_hour: 8
+poll_minutes: 5
 timezone: Asia/Jerusalem
-db_path: newsroom.db
-max_age_hours: 24          # ignore articles older than this when alerting
-bootstrap_silent: true     # first run records existing articles without emailing them
-quiet_hours: {start: 23, end: 7}   # non-watchlist alerts are held for the digest; remove to disable
+# The database lives outside the project folder (which is in OneDrive; a live SQLite file must not be synced)
+# %VARS% are expanded; a relative path is relative to the project.
+db_path: "%USERPROFILE%/.newsroom/newsroom.db"
+log_path: "%USERPROFILE%/.newsroom/newsroom.log"
 
-thresholds:
-  instant: 85              # score >= this -> immediate email
-  watchlist_instant: 50    # lower bar when a watchlist name matches
-  digest: 50               # score >= this -> daily digest
+# The web UI (grid + archive). Local only by default; open http://localhost:8765/
+web:
+  enabled: true
+  host: 127.0.0.1
+  port: 8765
+  refresh_seconds: 60      # how often an open page asks for new rows (the poller itself runs every poll_minutes)
+
+# The portfolio dashboard, http://localhost:8765/portfolio
+portfolio:
+  enabled: true
+  refresh_minutes: 15      # prices (free sources are delayed anyway); only fetched when you hold something
+  currency: ILS            # currency of the totals when the page is first opened: ILS | USD
+  risk_free_rate: 0.04     # yearly, what a safe deposit pays; used by the Sharpe and Sortino ratios
+  benchmarks:              # symbols on Yahoo Finance; all three include dividends
+    - {key: sp500, name: S&P 500, symbol: ^SP500TR}
+    - {key: ta125, name: TA-125, symbol: ^TA125.TA}
+    - {key: world, name: World (MSCI ACWI), symbol: ACWI}
+
+# Suggested actions shown per news item. Rule-based always; if ANTHROPIC_API_KEY is set, Claude writes them
+# instead (rules stay as the fallback). max_llm_per_poll caps API calls per poll.
+advice:
+  enabled: true
+  llm: auto                # auto | off
+  model: claude-opus-5-5   # claude-haiku-5-5 is ~40x cheaper per call; compare quality before switching
+  max_llm_per_poll: 25
+  instruments_yaml: data/instruments.yaml
+universe_csv: data/universe.csv    # TASE-listed companies (edit/extend freely)
+sectors_yaml: data/sectors.yaml    # sector keywords + macro rules for indirect links
+bootstrap_silent: true     # first run records existing articles without emailing them
+
+# An email goes out only when a poll finds NEW relevant news. "New" = first seen this poll AND published
+# within fresh_minutes (slack on top of the 10-min poll for feed lag). Every email also carries a 24h report.
+fresh_minutes: 20
+report_hours: 24
+# Scores run from 1 to 100 (a story's share of the highest score the weights allow).
+# Minimum score for an item to TRIGGER an email. Everything linked to a TASE company/sector is still saved
+# in the DB and shown in the 24h report. 0 = any linked news triggers an email (noisy on general news sites).
+# Reference: general news with a direct link ~23, indirect/macro-only link ~12, exits/IPOs 60-100.
+email_min_score: 17
+
+# News older than this many hours is archived automatically (by publish time), unless it is highlighted.
+auto_archive_hours: 48
+
+# The Summarize button on each news row. Always at most 110 words (fixed in newsroom/summarize.py).
+# Claude writes it when ANTHROPIC_API_KEY is set; otherwise the article's opening sentences are used.
+summarize:
+  llm: auto                # auto | off
+  model: claude-haiku-5-5  # a summary is short and simple, so the cheap model is enough
+# quiet_hours: {start: 23, end: 7}   # uncomment to hold emails overnight (they go out together in the morning)
 
 # Multipliers per event type (tune to your strategy, e.g. raise distress for turnaround investing)
 event_weights:
   exit_acquisition: 1.0
   ipo: 1.0
   public_offering: 1.0
+  general_news: 1.0
   funding_round: 1.0
   market_entry: 1.0
   phase_change: 1.0
   distress: 1.0
   vc_fund: 1.0
 
-# Companies / VCs / sectors you care about (case-insensitive substring match, Hebrew or English)
+# Optional: names that boost an item's score. This does NOT limit what is followed.
 watchlist:
   - Wiz
   - Cato Networks
@@ -37,21 +82,21 @@ watchlist:
 
 sources:
   # Verified working feeds (checked 2026-11-18)
-  - {name: Globes (HE),       url: "https://www.globes.co.il/webservice/rss/rssfeeder.asmx/FeederNode?iID=594", credibility: 1.0, general: true}
+  - {name: Globes (HE),       url: "https://www.globes.co.il/webservice/rss/rssfeeder.asmx/FeederNode?iID=594", credibility: 1.0}
   - {name: Geektime,          url: "https://www.geektime.co.il/feed/", credibility: 0.95}
   - {name: Times of Israel Tech, url: "https://www.timesofisrael.com/tech-israel/feed/", credibility: 1.0}
   - {name: Techtime,          url: "https://techtime.news/feed/", credibility: 0.9}
-  - {name: Ynet,              url: "https://www.ynet.co.il/Integration/StoryRss2.xml", credibility: 0.9, general: true}
-  - {name: TheMarker (GNews), url: "https://news.google.com/rss/search?q=site:themarker.com+%D7%94%D7%99%D7%99%D7%98%D7%A7+when:1d&hl=he&gl=IL&ceid=IL:he", credibility: 1.0, general: true}
-  - {name: Israel Hayom,      url: "https://www.israelhayom.co.il/rss.xml", credibility: 0.85, general: true}
+  - {name: Ynet,              url: "https://www.ynet.co.il/Integration/StoryRss2.xml", credibility: 0.9}
+  - {name: TheMarker (GNews), url: "https://news.google.com/rss/search?q=site:themarker.com+%D7%94%D7%99%D7%99%D7%98%D7%A7+when:1d&hl=he&gl=IL&ceid=IL:he", credibility: 1.0}
+  - {name: Israel Hayom,      url: "https://www.israelhayom.co.il/rss.xml", credibility: 0.85}
   # Direct feeds blocked/404 for plain clients -> read via public Google News RSS instead
   - {name: Calcalist/CTech (GNews), url: "https://news.google.com/rss/search?q=site:calcalistech.com+when:1d&hl=en-IL&gl=IL&ceid=IL:en", credibility: 1.05}
-  - {name: Calcalist HE (GNews),    url: "https://news.google.com/rss/search?q=site:calcalist.co.il+when:1d&hl=he&gl=IL&ceid=IL:he", credibility: 1.05, general: true}
-  - {name: JPost (GNews),           url: "https://news.google.com/rss/search?q=site:jpost.com+Israel+startup+when:1d&hl=en-IL&gl=IL&ceid=IL:en", credibility: 0.9, general: true}
+  - {name: Calcalist HE (GNews),    url: "https://news.google.com/rss/search?q=site:calcalist.co.il+when:1d&hl=he&gl=IL&ceid=IL:he", credibility: 1.05}
+  - {name: JPost (GNews),           url: "https://news.google.com/rss/search?q=site:jpost.com+Israel+startup+when:1d&hl=en-IL&gl=IL&ceid=IL:en", credibility: 0.9}
   - {name: NoCamels (GNews),        url: "https://news.google.com/rss/search?q=site:nocamels.com+when:2d&hl=en-IL&gl=IL&ceid=IL:en", credibility: 0.9}
   - {name: Israeli exits (GNews),   url: "https://news.google.com/rss/search?q=%D7%90%D7%A7%D7%96%D7%99%D7%98+OR+%D7%A8%D7%95%D7%9B%D7%A9%D7%AA+%D7%A1%D7%98%D7%90%D7%A8%D7%98%D7%90%D7%A4+when:1d&hl=he&gl=IL&ceid=IL:he", credibility: 0.85}
   # TASE Data Hub "Public Offerings-Online": upcoming + open offerings (IPO pipeline). Key: TASE_API_KEY in .env.
   # language: en-US gives English issuer names, he-IL gives Hebrew ones.
   - {name: TASE Offerings, type: tase_offerings, language: en-US, credibility: 1.2}
   # The offerings product does not include general Maya filings; Google News indexes some of them.
-  - {name: Maya (GNews stand-in), url: "https://news.google.com/rss/search?q=site:maya.tase.co.il+when:1d&hl=he&gl=IL&ceid=IL:he", credibility: 1.1, general: true}
+  - {name: Maya (GNews stand-in), url: "https://news.google.com/rss/search?q=site:maya.tase.co.il+when:1d&hl=he&gl=IL&ceid=IL:he", credibility: 1.1}

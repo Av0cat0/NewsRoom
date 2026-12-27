@@ -1,35 +1,177 @@
 # NewsRoom
 
-Polls Israeli hi-tech news every 10 minutes, scores articles for investment-relevant events
-(exit/M&A, IPO, funding, market entry, phase change, distress, VC funds; Hebrew + English) and
-emails you. Plain Python process + SQLite, no agents.
+Follows Israeli business/hi-tech news and TASE offerings, links every story to the companies and sectors it
+touches (directly or indirectly), stores everything in SQLite, shows it in a **web grid** with a suggested
+action per story, and emails you when something new appears. One plain Python process, no agents.
+
+## How it works
+1. Every 5 minutes (`poll_minutes`) it polls the feeds in `newsroom/config.yaml` plus the TASE offerings API.
+2. Each new article is linked to companies/sectors (see below). A story is kept if it touches a TASE company
+   or sector, **or** its headline is a clear business event (IPO, M&A, a funding round with an amount) even
+   with no TASE link - e.g. a foreign IPO. That one is stored with no links and scored lower. Everything else
+   (politics, crime, weather) is dropped.
+3. **An email is sent only if that poll found new relevant news** (first seen in this poll and published
+   within `fresh_minutes`). The email lists the new items and ends with a **24-hour report** of all
+   relevant news grouped by sector. No new news = no email.
+4. The first run records what is already in the feeds without emailing.
+
+## The web UI - http://localhost:8765/
+- **News grid**: one row per story with time, title (link), company, sector, event, score (1-100) and advice.
+  Filter by text, sector, company, event, source, time window and advice; click a column to sort. New rows
+  appear on their own (the page asks every 60 s; the poller adds rows every 5 min) and are marked.
+- **Archive**: tick a row's checkbox to archive it. It moves to the *Archive* tab and to its own table
+  (`archived_articles`); untick it there to restore it. Archived news is not re-added when the feeds repeat it.
+- **Automatic archive**: every poll moves news older than 48 h (`auto_archive_hours`, by publish time) to the
+  archive. Filtered-out items are not archived, they just age out of view.
+- **Highlight**: click the star on a row. It moves to the *Highlighted* grid on the side and stays there past
+  48 h. Click the star again to release it: if it is older than 48 h it goes straight to the archive, else back
+  to the news grid. Highlighting an archived row, or restoring one that is older than 48 h, puts it in the
+  side grid (anywhere else the automatic archive would take it straight back).
+- **Summarize** button on every row (all three grids): a summary of at most 110 words, kept after the first click.
+- Local only (`127.0.0.1`), no login. Host headers other than localhost are refused and the POST endpoints
+  accept JSON only.
+
+## The portfolio board - http://localhost:8765/portfolio
+Open it from the menu. The first visit asks for your first instrument; after that you get a board of widgets.
+- **Search** by Tel Aviv paper number, ticker, or English/Hebrew name. Suggestions come from a list kept in the database
+  (about 17,000 US and Tel Aviv shares and funds, refreshed weekly), so typing sends nothing out. Anything not in it can be
+  looked up online, or added by hand with your own price.
+- **Currency follows the security**: a paper number is priced in shekels unless the fund itself is priced in a foreign
+  currency; `TEVA` is the New York share in dollars and `629014` is the Tel Aviv one in shekels. Totals switch between ILS and USD,
+  and past values use each day's exchange rate.
+- **Customize**: drag widgets by their title, resize them from the edges, remove them, or pick from all 45 under *Add widget*.
+  The layout is saved in the database. Narrow windows show one column and cannot be rearranged.
+- **`?`** next to every metric and column explains what it is, how to read it and how it is calculated. Texts: `newsroom/static/metric-help.js`.
+- **Buys and sells**: click a holding's name to add, change or delete them.
+
+**Prices** (free, no key, delayed): Yahoo Finance; then Funder.co.il for Israeli funds Yahoo does not have; then TheMarker for the
+last price only. None of these is an official service, so any of them can change or stop: the last good price is then kept and
+the board says so. Only tickers and paper numbers are sent to these sites; quantities, amounts and dates stay in the local database.
+
+**Limits**: looking inside funds uses each fund's ten largest holdings. Israeli funds do not publish theirs, so a US ETF on the
+same index stands in (`data/fund_proxies.yaml`). Valuation, analyst and dividend-date data is patchy for Tel Aviv shares; a gap
+shows as `-`. Beta, correlation and similar measures describe *today's* holdings over the past year.
+
+**Interactive Brokers** (optional, read-only): the board imports your trades from a Flex Query report once a day.
+1. In Client Portal go to *Performance & Reports -> Flex Queries* and create an **Activity Flex Query** (XML) with the *Trades* section,
+   level of detail *Execution*, and at least: Transaction ID, Asset Class, Symbol, ISIN, Listing Exchange, Currency, Buy/Sell,
+   Trade Date, Quantity, Trade Price, IB Commission, IB Commission Currency. Set the period to *Last 365 days*.
+2. Enable *Flex Web Service* there to get a token, and note the query's ID.
+3. Put `IBKR_FLEX_TOKEN` and `IBKR_FLEX_QUERY_ID` in `.env`, then run `python -m newsroom.portfolio.ibkr` once to check.
+
+Only shares and funds are imported; options, currency trades and cancellations are listed in the log instead. It has been
+tested against sample reports only, not a real account. Buys older than the report's period must be added by hand, or
+the sales of those shares are refused.
+
+**Importing trades** from anything else. Sending the same trade twice is safe:
+```powershell
+$trade = @{ source = "ibkr"; rows = @(@{ external_id = "T1"; symbol = "AAPL"; exchange = "NASDAQ"; currency = "USD"; kind = "buy"; date = "2026-01-15"; qty = 3; price = 210.5; fee = 1 }) }
+Invoke-RestMethod http://localhost:8765/api/portfolio/import -Method Post -ContentType application/json -Body ($trade | ConvertTo-Json -Depth 4)
+```
+`isin` or `paper_no` can replace `symbol` + `exchange`. Every row is answered with added, already imported or refused.
+
+Settings are under `portfolio:` in `newsroom/config.yaml`; data is in the `pf_*` tables. Code: `newsroom/portfolio/`. The two libraries
+in `newsroom/static/vendor/` (GridStack, Apache ECharts) are local copies with their licences.
+
+## Summaries (at most 110 words)
+The button reads the article page (public `http(s)` only), falling back to the feed's own excerpt, and summarizes
+that text; with neither it says there is nothing to summarize rather than guess from the headline. It uses the
+page's own `<p>` text or its JSON-LD `articleBody`, and does not try to get past sites that refuse automated
+readers. Checked on the live feeds: Globes, Geektime, Ynet and Techtime work; Israel Hayom and Times of Israel
+answer 403, Maya is a bot-protected app, and everything that reaches us through Google News (Calcalist, JPost,
+TheMarker) links to a redirect page with no article text. At the time of writing that is roughly 1 row in 5 that
+can be summarized; the feed excerpt kept with each new row (`articles.body`) fills in where a feed carries one.
+- **With `ANTHROPIC_API_KEY`**: Claude writes it (config `summarize.model`, default `claude-haiku-5-5`).
+- **Without**: the article's opening sentences, labelled as such.
+- **The limit** is enforced in code, not left to the model: the prompt asks for 88 words, the answer is counted,
+  an overshoot is retried once with its word count fed back, and anything still too long is trimmed at a sentence
+  end. A summary object cannot even be built above 110 words (`newsroom/summarize.py`).
+- `.claude/skills/adding-summarize-button/` is the Claude Code skill for changing this feature; its checker
+  runs against hostile input and against the stored summaries:
+  `python .claude/skills/adding-summarize-button/scripts/check_words.py [--self-test]`.
+
+## Advice per story
+Each stored story gets a suggested action (`buy / sell / avoid / watch`), instruments (tickers, ETFs), the
+reasoning, the risks and a confidence. Click the badge in the grid to see it all. Stored in table `advice`.
+- **Rules (default, no setup)**: event type + a small word list set the direction; `data/instruments.yaml` maps
+  companies and sectors to tickers and ETFs (edit it, and verify every symbol before trading). Example:
+  "Nvidia CEO returns" -> bullish -> *consider NVDA + QQQ, XLK*. It only reads wording, so it can miss context
+  (who is the target in a deal, whether the news is already priced in).
+- **Claude (optional)**: put `ANTHROPIC_API_KEY` in `.env` and Claude writes the advice from the headline and the
+  linked companies/sectors (config `advice:`). Capped at `max_llm_per_poll`; any failure falls back to the rules.
+  Roughly a cent per story with the default model; `claude-haiku-5-5` is about 40x cheaper.
+- Informational only, not personal financial advice. Nothing here knows live prices.
+
+## Run it as a service (Windows)
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install_service.ps1     # starts at logon, restarts on crash
+powershell -ExecutionPolicy Bypass -File .\uninstall_service.ps1   # stop and remove (data is kept)
+```
+It is a scheduled task running `run_service.ps1` (poller + web UI in one process). The database and log live in
+`%USERPROFILE%\.newsroom\`, not in the project, because the project sits in OneDrive and a live SQLite file must
+not be synced. `python -m newsroom.main` runs the same thing in a console; `--no-web` polls only.
 
 ## Setup
 ```powershell
 pip install -r requirements.txt
-copy .env.example .env        # fill SMTP_USER / SMTP_APP_PASSWORD (Gmail app password) / MAIL_TO
+copy .env.example .env        # SMTP_USER / SMTP_APP_PASSWORD (Gmail app password) / MAIL_TO / TASE_API_KEY
 python -m newsroom.main --test-notify    # sends a test email
-python -m newsroom.main --once --dry-run # one poll, prints emails instead of sending
-python -m newsroom.main                  # run the service (poll every 10 min, digest 08:00)
+python -m newsroom.main --once --dry-run # one poll, prints the email instead of sending
+python -m newsroom.main                  # run the service
 ```
-The very first run records existing articles silently so you are not flooded.
 
-## Run forever on Windows
-Task Scheduler -> Create Task -> trigger "At log on" -> action:
-`powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "<path>\run_service.ps1"`
+## Which companies and sectors
+The company list is **maintained by the project** (table `companies`) - nothing limits the news to it.
+- `data/universe.csv` only *seeds* the list (about 110 well-known TASE names with Hebrew/English aliases, sector,
+  parent company). It is re-read on start; you never have to edit it.
+- **A company named in a headline that is not in the list is added to it**, and the article links to it
+  (`companies.origin = 'news'`). Names are found by rules in `newsroom/extract.py`: `X raises $40M`,
+  `acquisition of X`, `Acme Ltd`, `חברת X`, `מניית X`, `הנפקת X`, Latin brand names in Hebrew headlines, and so on.
+  Weaker patterns only count when the headline is also a business event (IPO, M&A, funding, layoffs...).
+- Issuers in the TASE offerings feed are added too (`origin = 'tase_api'`).
+- Added companies get a sector when the name or the story makes it obvious, else none. Review what was
+  added with `SELECT name_en, sector_id, origin FROM companies WHERE origin <> 'seed'`.
+- Limits: a company with a Hebrew and an English name can appear twice; headlines that only name a company
+  in passing (no business wording) are not mined; the extractor is rule-based, so odd names get missed
+  and the occasional product or person gets through. Fix by editing the row in `companies`.
+- `data/sectors.yaml` - sector list, sector keywords (story is about the sector -> *direct*) and macro rules
+  (e.g. a Bank of Israel rate decision -> banks, real estate, insurance -> *indirect*).
+- Ambiguous names (`לאומי`, `Partner`, `Nova`) only count when the text also talks about markets/companies;
+  short all-caps tickers (`NICE`, `ICL`) are case-sensitive.
+- Indirect company links: parent <-> subsidiary/holding (news on Matrix also links Formula Systems).
 
-## Tuning (newsroom/config.yaml)
-- `watchlist`: companies/VCs that get instant alerts at a lower score bar
-- `thresholds`, `event_weights`: what counts as instant vs digest vs ignored
-- `quiet_hours`: non-watchlist alerts wait for the morning digest
-- `sources`: add/remove feeds. Sites that block plain clients are read via Google News RSS.
+## The database (`newsroom.db`)
+`articles`, `companies`, `sectors`, `company_aliases`, `article_companies`, `article_sectors`, `company_news`,
+`archived_articles` (with `reason` = manual or auto), `highlights`, `advice`, `summaries`, and a view that
+flattens everything for analysis. Scores are whole numbers from 1 to 100: a story's share of the highest score
+the weights allow. A database from before that scale is converted once, on first start.
 
-## TASE offerings (IPO pipeline)
-Uses the TASE Data Hub "Public Offerings-Online" product (`datawise.tase.co.il`, `apikey` header, key in `TASE_API_KEY`).
-Upcoming and open offerings are polled with the news feeds. A new company with equity (a real IPO) alerts
-immediately, follow-on equity offerings go to the daily digest, bond/debt offerings are only logged.
-When a prospectus moves from draft to final it is treated as a new event, so you see stage changes.
-This product does not carry general Maya filings; the Google News "Maya" feed is a partial stand-in.
+`company_news` has one row per company per article (an article about 3 companies gives 3 rows; a company in
+2 articles gives 2 rows), with the article title/url/time, event type, score and the direct/indirect link:
+```sql
+SELECT company_name, published, relation, event_type, score, title
+FROM company_news WHERE company_id='teva' ORDER BY published DESC;
+```
+
+```sql
+SELECT news_time, entity_name, relation, event_type, score, title
+FROM v_news_entities WHERE entity_type='company' AND entity_name LIKE 'Bezeq%' ORDER BY news_time DESC;
+
+SELECT entity_name, COUNT(*) n, ROUND(AVG(score),1) avg_score
+FROM v_news_entities WHERE entity_type='sector' AND news_time > date('now','-7 day') GROUP BY 1 ORDER BY n DESC;
+```
+
+## Tuning (`newsroom/config.yaml`)
+- `email_min_score`: score (1-100) an item needs to *trigger* an email (17 by default, which is what 25 was on
+  the old 0-150 scale). Everything linked is still
+  stored and appears in the 24h report. Set `0` to be emailed for any linked news (noisy on general sites).
+- `fresh_minutes`, `report_hours`, `poll_minutes`, `event_weights`, `watchlist` (score boost only, not a filter),
+  optional `quiet_hours`, and the `sources` list. Sites that block plain clients are read via Google News RSS.
+
+## TASE offerings
+Uses the TASE Data Hub "Public Offerings-Online" product (`datawise.tase.co.il`, `apikey` header, key in
+`TASE_API_KEY`). A new company offering shares scores as an IPO, follow-on equity as an offering, bonds lower.
+A prospectus moving from draft to final is a new event. This product does not carry general Maya filings.
 
 ## Tests
 `python -m pytest -q`
