@@ -80,17 +80,20 @@ select, input[type=number], input[type=text], input[type=date], input[type=searc
 
 /* dialogs */
 dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); padding: 18px 20px; width: min(620px, calc(100vw - 24px)); max-height: 88vh; }
-dialog#dlg { overflow: visible; }
-dialog#dlg.scroll { overflow: auto; }
+dialog#dlg { overflow: auto; }
 dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .dlg-head { display: flex; align-items: start; gap: 12px; margin-bottom: 12px; }
 .dlg-head h2 { font-size: 17px; margin: 0; flex: 1; }
 dialog button.x { border: 0; background: none; font-size: 22px; line-height: 1; padding: 0 6px; color: var(--muted); }
-.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .form label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
 .form label > *, .form .field > * { color: var(--ink); font-size: 14px; }
 .form .field { display: grid; gap: 4px; justify-items: start; color: var(--muted); font-size: 13px; }
 td button.hold { padding: 2px 10px; font-size: 12px; margin-left: 8px; }
+.form label > .cap { color: inherit; font-size: inherit; }
+.form .price { display: grid; gap: 6px; justify-items: start; } .form .price > label { width: 100%; }
+.form .wait { position: relative; display: grid; } .form .wait [role=status] { position: absolute; left: 10px; top: 0; bottom: 0; display: flex; align-items: center; pointer-events: none; }
+input:disabled { background: var(--chip); cursor: default; }
 .form .full { grid-column: 1 / -1; }
 .chosen { background: var(--chip); border-radius: 9px; padding: 10px 12px; margin-bottom: 14px; }
 .chosen b { display: block; }

@@ -57,9 +57,11 @@ CONTROLS = """() => {                         // every control follows reference
   for (const e of document.querySelectorAll('[aria-pressed], [role=tab]')) { const p = e.parentElement; if (seen(e) && !p.classList.contains('glide') && [...p.children].filter((c) => c.matches('[role=tab]') || (c.matches('[aria-pressed]') && !c.classList.contains('squash'))).length > 1) out.push(`option list without a gliding pill: ${name(p)}`); }
   for (const e of document.querySelectorAll('.glide')) if (seen(e) && e.querySelectorAll('.pill').length !== 1) out.push(`option list shows no choice: ${name(e)}`);
   for (const e of document.querySelectorAll('button')) if (seen(e) && /\\bdelete\\b|reset layout/i.test(e.textContent) && !e.classList.contains('hold')) out.push(`confirm button without hold: ${name(e)}`);
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);      // amounts of money; typed boxes, buttons, tooltips and size classes are not
+  while (texts.nextNode()) { const t = texts.currentNode, p = t.parentElement; if (/[₪$€£]\\s?\\d/.test(t.data) && seen(p) && !p.closest('.amount, button, option, script, .tip, .pop, .warnings, .bars .n, small.what, .news')) out.push(`amount without pop-in: ${t.data.trim().slice(0, 40)}`); }
   return [...new Set(out)];
 }"""
-DIALOGS = {"add widget": "widgetsDialog()", "buy or sell": "tradeDialog({id: 0, name: 'Test', currency: 'ILS', price: 1})", "add it yourself": "manualDialog('Test')", "cash": "cashDialog()",
+DIALOGS = {"add widget": "widgetsDialog()", "buy or sell": "tradeDialog({id: 0, name: 'Test', currency: 'ILS', price: 1})", "price on its way": "tradeDialog({name: 'Test', currency: 'ILS', price: null}, {find: () => new Promise(() => {})})", "add it yourself": "manualDialog('Test')", "cash": "cashDialog()",
            "transactions": "transactionsDialog(D.holdings[0].id)", "columns": "columnsMenu(document.getElementById('customize'))"}
 CONTRAST = """() => {
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();

@@ -1,6 +1,6 @@
 # House interactions
 
-The owner chose these six (2026-12-28). The first five are in use on both pages; number pop-in is ready but not yet connected to the board's existing amounts. Everything new of these kinds follows them. Still in the old form: the search and company boxes on the news page. Offer it, do not convert them unasked.
+The owner chose these six (2026-12-28). They are in use: the controls on both pages, number pop-in on the portfolio board. Everything new of these kinds follows them. Still in the old form: the search and company boxes on the news page. Offer it, do not convert them unasked.
 
 Contents: how to use the code, then toggle squash, hold to confirm, pill glide, expanding search, liquid heart, number pop-in, shared rules.
 
@@ -34,7 +34,7 @@ In a short list of options where one is chosen (period, currency, bought/sold, t
 Search is a round button with a magnifier. Pressed, that same button grows into the text box, where it stands, with the magnifier still in place and the cursor ready.
 - `const s = Interactions.expandingSearch({ label: "Search titles" })`; place `s.root`, listen to `s.input`.
 - Never swap the button for a box, open a dialog for it, or move it. It grows into free space in its row (to the left when that space is before it, so the magnifier stays put); with none, it floats over its neighbours, towards the side with room.
-- Esc empties and closes it. Closed with a search still on, the icon is coloured and its label names the search.
+- Esc, or the small × that shows while it is open, empties it and brings the button back. Closed with a search still on, the icon is coloured and its label names the search.
 - Suggestions and messages go in a `.drop` element in `s.root`, outside the `.shell`. *Add instrument* does this: `picker(onPick, s)`.
 - Exception, always open: where searching is the only thing to do, such as "Add your first instrument".
 
@@ -48,14 +48,22 @@ When a request includes a heart button, pressing it fills the heart with liquid 
 
 ## 6. Number pop-in
 Every number that is an amount of money changes in place with a pop-in: the new digits rise into the spot of the old ones. It applies when the market value changes, and when another period or currency gives another amount.
-- `Interactions.popNumber(element, M(value), "value.main")` puts the text in and returns the element. Call it on every draw; it decides whether to move.
+- In `portfolio.js`: `bigM("value.main", value)` for the main number, `amount("value.cash", M(cash))` for any other, `cell(h, "value", ...)` in the holdings table, `money: "contribution"` for `bars`. They call `Interactions.popNumber`, which decides on every draw whether to move.
 - The key names the place on the board, not the period or currency: `"unrealized.main"`, `"holdings." + id + ".value"`. The same key across redraws is what makes it work; two places never share one.
 - Only the digits that changed move. The first showing and a redraw with the same amount stay still.
 - Money only: values, gains, costs, prices, dividends, cash. Percentages, ratios, quantities, counts and dates simply change.
 - Never count up through amounts that were never true, and never flash a colour: green and red still mean gain and loss only.
 - Not for amounts inside a chart, its axis or tooltip, nor in a box where the owner types.
 
+- `check_board.py` reports an amount that is shown without it.
+
+## Waiting for something
+When a window needs a slow answer, such as a price, open the window first and wait inside it. Never make the owner wait for the window.
+- Only the field that waits is disabled. In it stands `waiting("Retrieving price")`: a light passes over the text and the dots go from one to three. The rest can be filled in meanwhile.
+- Below it, an option list lets the owner type the value instead (*Retrieve price* / *Enter manually*). What they typed is never overwritten; a failed answer switches to typing and says why.
+- With nothing to show in a window yet (a look-up of something not in the list), the same text waits where the search is.
+
 ## Shared rules
-- Movement only answers a press or an amount of money that really changed; nothing else moves by itself, and nothing lasts longer than 0.7 seconds except a hold.
-- People who ask their system for less motion keep the state and the hold's rising level, without waves, squash, glide or pop-in.
+- Movement only answers a press or an amount of money that really changed; nothing else moves by itself, and nothing lasts longer than 0.7 seconds except a hold and a waiting text.
+- People who ask their system for less motion keep the state and the hold's rising level, without waves, squash, glide, pop-in or shimmer.
 - Everything works by keyboard, and the action never waits for the animation (the hold is the one exception).

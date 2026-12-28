@@ -35,7 +35,8 @@ action per story, and emails you when something new appears. One plain Python pr
 Open it from the menu. The first visit asks for your first instrument; after that you get a board of widgets.
 - **Search** (the magnifier at the top right adds an instrument) by Tel Aviv paper number, ticker, or English/Hebrew name. Suggestions come from a list kept in the database
   (about 17,000 US and Tel Aviv shares and funds, refreshed weekly), so typing sends nothing out. Anything not in it can be
-  looked up online, or added by hand with your own price.
+  looked up online, or added by hand with your own price. The price loads inside the window that opens; you can
+  type it yourself instead of waiting.
 - **Currency follows the security**: a paper number is priced in shekels unless the fund itself is priced in a foreign
   currency; `TEVA` is the New York share in dollars and `629014` is the Tel Aviv one in shekels. Totals switch between ILS and USD,
   and past values use each day's exchange rate.

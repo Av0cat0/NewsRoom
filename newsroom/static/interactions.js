@@ -81,12 +81,13 @@ const Interactions = (() => {
   /** 4. Expanding search. Returns {root, input}; put root where the button belongs and listen to the input as usual.
       It grows to the side that has room. With enough free space in its row it takes that; otherwise it floats over its neighbours. */
   function expandingSearch({ label = "Search", placeholder = label, width = 260 } = {}) {
-    const root = document.createElement("div"), shell = document.createElement("div"), button = document.createElement("button"), input = document.createElement("input");
+    const root = document.createElement("div"), shell = document.createElement("div"), button = document.createElement("button"), input = document.createElement("input"), x = document.createElement("button");
     root.className = "xsearch"; root.setAttribute("role", "search"); shell.className = "shell"; button.type = "button"; input.type = "search"; input.placeholder = placeholder;
     button.setAttribute("aria-label", label); button.setAttribute("aria-expanded", "false"); input.setAttribute("aria-label", label);
     button.title = label;
     button.append(svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" }, svg("circle", { cx: 7, cy: 7, r: 4.5 }), svg("path", { d: "M10.5 10.5 14 14" })));
-    shell.append(button, input); root.append(shell);
+    x.type = "button"; x.className = "x"; x.textContent = "×"; x.title = "Close"; x.setAttribute("aria-label", "Close search");
+    shell.append(button, input, x); root.append(shell);
     const isOpen = () => root.classList.contains("open");
     function freeInRow() {
       const row = root.parentElement, box = getComputedStyle(row); if (!box.display.includes("flex")) return 0;
@@ -116,6 +117,8 @@ const Interactions = (() => {
     function mark() { const text = input.value.trim(); root.classList.toggle("has-text", !!text); button.setAttribute("aria-label", text ? `${label}: ${text}` : label); }
     button.addEventListener("mousedown", (e) => { if (isOpen()) e.preventDefault(); });
     button.addEventListener("click", open);
+    x.addEventListener("mousedown", (e) => e.preventDefault());                            // the text box keeps the focus until the click arrives
+    x.addEventListener("click", () => { clear(); close(true); });
     input.addEventListener("input", mark);
     input.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;

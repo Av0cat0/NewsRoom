@@ -40,7 +40,7 @@ Names and headlines may be Hebrew inside an English page. Give the element `dir=
 - Toggles, confirm buttons, option lists, search and hearts follow [interactions.md](interactions.md).
 - Use a dialog only for entering or changing data. Deleting is a hold-to-confirm button.
 - Moving and resizing only work after *Customize*, also with the arrow keys (Shift resizes).
-- Answer a click within a tenth of a second, even if only with "Getting the price…".
+- Answer a click within a tenth of a second, even if only with a waiting text (see interactions.md).
 - Animations are short and off for people who ask for reduced motion. Small round buttons keep a 28 px touch area.
 - The board redraws itself. Give controls inside a widget a `data-key`, so keyboard focus survives.
 

@@ -43,7 +43,7 @@ All in `newsroom/static/`: `portfolio.js` (`WIDGETS`, `COLUMNS`, building blocks
 No pies or donuts ("By holding" is the owner's one exception), gauges, 3D, or two scales in one chart.
 - Any new chart or colour: load the `dataviz` skill as well. It has the method and the palette check; this skill has the project's values and wins where they differ.
 - Adding or changing a widget, column or `?` text: read [references/widgets.md](references/widgets.md).
-- Any toggle, confirm or delete button, option list, search or heart button, and any amount of money: read [references/interactions.md](references/interactions.md) and use its ready code.
+- Any toggle, confirm or delete button, option list, search or heart button, any amount of money, and any wait for an answer: read [references/interactions.md](references/interactions.md) and use its ready code.
 - Colours, spacing, wording, dialogs, phone view, or anything on the news page: read [references/design-system.md](references/design-system.md).
 
 ### House interactions
@@ -78,7 +78,7 @@ After changing their code: `python ${CLAUDE_SKILL_DIR}/scripts/check_interaction
 
 **"Let me remove a holding"**: a confirm button, so `holdToConfirm` with "Hold to delete", in the holding's dialog.
 
-**"Show my gain for the chosen period"**: an amount that changes with the period, so `big` for the form and `popNumber` for the change. The percentage beside it just changes.
+**"Show my gain for the chosen period"**: an amount that changes with the period, so `bigM`, which is `big` with the pop-in. The percentage beside it just changes.
 
 ## Troubleshooting
 | The script says | Cause and fix |
@@ -90,6 +90,7 @@ After changing their code: `python ${CLAUDE_SKILL_DIR}/scripts/check_interaction
 | `overlap on the starter board` | Two `at` places collide. `at` is `[x, y, width, height]` in 12 columns |
 | `preparing the board failed` | The app's API changed, not the design. Update `start_server` in the script |
 | `toggle without squash`, `option list without ...`, `confirm button without hold` | A control doesn't follow [references/interactions.md](references/interactions.md) |
+| `amount without pop-in` | An amount of money is put in as plain text. Use `bigM` or `amount` |
 | `asks another site for` | Something loads from the internet. Put a local copy in `static/vendor/` or drop it |
 
 When the owner corrects a design, add the lesson to the matching reference file in the same pull request, so it isn't repeated.
