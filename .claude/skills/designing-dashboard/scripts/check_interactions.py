@@ -61,7 +61,7 @@ def main():
 
             if look == "phone":
                 x0 = box("#full .xsearch")
-                page.locator("#full .xsearch button").tap()
+                page.locator("#full .xsearch button:not(.x)").tap()
                 page.wait_for_timeout(400)
                 b = box("#full .shell")
                 ok("phone: search fits the screen", b["x"] >= 0 and b["x"] + b["width"] <= 390 and b["width"] > 150, f"{b['x']:.0f}+{b['width']:.0f}")
@@ -128,7 +128,7 @@ def main():
             # 4 search
             for row in ("#row", "#full"):
                 before, others = box(f"{row} .shell"), page.evaluate("(r) => [...document.querySelectorAll(r + ' > button')].map((b) => b.getBoundingClientRect().x)", row)
-                half = page.evaluate(PARTWAY, [f"{row} .shell button", f"{row} .shell", "width"])
+                half = page.evaluate(PARTWAY, [f"{row} .shell button:not(.x)", f"{row} .shell", "width"])
                 after = box(f"{row} .shell")
                 ok(f"{look}: {row} " + ("takes free room" if row == "#row" else "floats when the row is full"), page.evaluate("(r) => document.querySelector(r + ' .xsearch').classList.contains('in-row')", row) == (row == "#row"))
                 ok(f"{look}: {row} search grows from its button", after["width"] > 200 and after["y"] == before["y"] and (abs(after["x"] - before["x"]) < 1 or abs(after["x"] + after["width"] - before["x"] - before["width"]) < 1)
@@ -140,11 +140,14 @@ def main():
                     page.screenshot(path=str(shots / f"{look}-search.png"))
                 else:
                     page.mouse.click(5, 5)
-                    ok(f"{look}: a closed search says it is on", "teva" in page.get_attribute(f"{row} .shell button", "aria-label"))
-                    page.click(f"{row} .shell button")
-                page.keyboard.press("Escape")
+                    ok(f"{look}: a closed search says it is on", "teva" in page.get_attribute(f"{row} .shell button:not(.x)", "aria-label"))
+                    page.click(f"{row} .shell button:not(.x)")
+                if row == "#row":
+                    page.click(f"{row} .shell .x")        # the x and Esc do the same
+                else:
+                    page.keyboard.press("Escape")
                 page.wait_for_timeout(300)
-                ok(f"{look}: {row} Esc empties and closes", box(f"{row} .shell")["width"] == before["width"] and page.input_value(f"{row} input") == "" and page.evaluate("document.activeElement.getAttribute('aria-expanded')") == "false")
+                ok(f"{look}: {row} " + ("x" if row == "#row" else "Esc") + " empties and closes", box(f"{row} .shell")["width"] == before["width"] and page.input_value(f"{row} input") == "" and page.evaluate("document.activeElement.getAttribute('aria-expanded')") == "false")
 
             # 5 heart
             level = "new DOMMatrix(getComputedStyle(document.querySelector('.heart .level')).transform).f"

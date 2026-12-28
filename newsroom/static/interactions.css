@@ -37,12 +37,17 @@ button.hold { position: relative; isolation: isolate; overflow: hidden; border: 
 .xsearch.from-right .shell { left: auto; right: 0; flex-direction: row-reverse; }
 .xsearch.in-row { transition: width .24s cubic-bezier(.2, .8, .2, 1); }
 .xsearch.open .shell { border-radius: 9px; border-color: var(--accent); }
-.xsearch .shell button { flex: none; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.xsearch .shell button { flex: none; order: 1; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
 .xsearch .shell button:hover { color: var(--ink); }
-.xsearch.has-text .shell button { color: var(--accent); }
+.xsearch.has-text .shell button:not(.x) { color: var(--accent); }
 .xsearch svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.xsearch .shell input { flex: 1; min-width: 0; border: 0; padding: 0 8px 0 2px; background: none; color: var(--ink); font-size: 14px; opacity: 0; visibility: hidden; transition: opacity .16s .06s, visibility 0s .24s; }
+.xsearch .shell input { flex: 1; order: 2; min-width: 0; border: 0; padding: 0 8px 0 2px; background: none; color: var(--ink); font-size: 14px; opacity: 0; visibility: hidden; transition: opacity .16s .06s, visibility 0s .24s; }
 .xsearch.from-right .shell input { padding-left: 12px; }
+.xsearch .shell button.x { order: 3; width: 26px; font-size: 18px; line-height: 1; opacity: 0; visibility: hidden; transition: opacity .16s .06s, visibility 0s .24s; }
+.xsearch.from-right .shell button.x { order: 1; }                    /* beside the magnifier, which stays at the edge */
+.xsearch.from-right .shell button:not(.x) { order: 0; }
+.xsearch.open .shell button.x { opacity: 1; visibility: visible; transition: opacity .16s .06s; }
+.xsearch input::-webkit-search-cancel-button { display: none; }      /* the browser's own x would be a second one */
 .xsearch .shell input:focus { outline: none; }                       /* the shell's coloured border shows the focus */
 .xsearch.open .shell input { opacity: 1; visibility: visible; transition: opacity .16s .06s; }
 
@@ -65,10 +70,17 @@ button.heart:disabled { opacity: 1; cursor: default; }                /* shown a
 .amount.popping { white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
 .amount.popping > span { display: inline-block; white-space: pre; }
 
+/* waiting text: a light passes over it and the dots go from one to three, for as long as the wait lasts */
+.shimmer { color: transparent; background: linear-gradient(90deg, var(--muted) 40%, color-mix(in srgb, var(--muted) 40%, var(--panel)) 50%, var(--muted) 60%) 100% 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; animation: shimmer 1.6s linear infinite; }
+.shimmer::after { content: "..."; display: inline-block; width: 1em; text-align: left; animation: dots 1.5s infinite; }
+@keyframes shimmer { to { background-position: 0 0; } }
+@keyframes dots { 0%, 33% { content: "."; } 34%, 66% { content: ".."; } 67%, 100% { content: "..."; } }
+
 /* less motion: the state and the progress stay visible, the movement goes */
 @media (prefers-reduced-motion: reduce) {
-  .squash, .squash:active:not(:disabled), .xsearch.in-row, .xsearch .shell, .xsearch .shell input, .xsearch.open .shell input, .switch::after, .seg button { transition: none; transform: none; }
+  .squash, .squash:active:not(:disabled), .xsearch.in-row, .xsearch .shell, .xsearch .shell input, .xsearch.open .shell input, .xsearch .shell button.x, .xsearch.open .shell button.x, .switch::after, .seg button { transition: none; transform: none; }
   .switch:checked::after { transform: translateX(16px); }
-  .hold.holding .liquid::before, .heart.moving .wave { animation: none; }
+  .hold.holding .liquid::before, .heart.moving .wave, .shimmer, .shimmer::after { animation: none; }
+  .shimmer { color: var(--muted); background: none; }
 }
 @media (forced-colors: active) { .seg.glide button[aria-pressed="true"], .seg.glide button[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
