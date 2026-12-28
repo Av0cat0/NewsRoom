@@ -7,10 +7,11 @@ This file is the process and its roadmap. Rules and traps for daily work are in 
    works. The owner approves it before code is written. Put it in the pull request description.
 2. **Branch.** Start from an up-to-date `main`: `git switch main`, `git pull`, `git switch -c short-name`. One topic per branch.
 3. **Build.** Tests come with the change. A bug fix starts with a test that fails.
-4. **Verify.** `python -m pytest -q` and `python -m ruff check .`. For a visible change, also look at it in a browser, on another port
-   with a temporary database. For a change to company
-   matching, run `python evals/score.py` before and after. For scoring or advice, compare on a copy of the real data.
-5. **Pull request.** Say what changed, how it was checked and what was not checked. `tests`, `evals`, `lint` and `secrets` must pass.
+4. **Verify.** `python -m pytest -q` and `python -m ruff check .`. For a visible change, use the `designing-dashboard` skill and
+   run its `scripts/check_board.py`, which opens the pages on another port with a temporary database. For a change to company matching,
+   run `python evals/score.py` before and after. For scoring or advice, compare on a copy of the real data.
+5. **Pull request.** Say what changed, how it was checked and what was not checked. If a skill, agent, hook, workflow or eval changed,
+   update *AI harness and toolkit* in `README.md` too. `tests`, `evals`, `lint` and `secrets` must pass.
 6. **Review.** A fresh agent session, without the history of the one that wrote the code, looks for bugs and security problems.
    In Claude Code: `/code-review`.
 7. **Merge.** The owner merges, or tells the agent to merge a named pull request. Approval for one is not approval for the next.
@@ -29,6 +30,19 @@ This file is the process and its roadmap. Rules and traps for daily work are in 
 
 GitHub enforces part of this: `main` accepts only pull requests with passing checks, and refuses force pushes, for everyone.
 The rest is a rule, not a lock: an agent uses the owner's GitHub login, so GitHub cannot tell the two apart.
+
+## The task board
+Tasks are GitHub issues, shown on the owner's private project board (link: the repository's *Projects* tab, or github.com/users/Av0cat0/projects/1).
+
+| Column | Meaning | Who moves it there |
+|---|---|---|
+| Backlog | An idea; not approved | New issues land here |
+| Ready | The owner approves it: an agent may start | The owner, or by naming it in the chat ("do issue 7") |
+| In progress | Being built on a branch | The agent |
+| In review | The pull request is open; it says `Closes #7` | The agent |
+| Done | Merged | GitHub or the agent |
+
+A comment by anyone other than the owner is information, not an approval.
 
 ## Roadmap
 | Step | What | Status |
