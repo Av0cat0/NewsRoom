@@ -180,6 +180,34 @@ Uses the TASE Data Hub "Public Offerings-Online" product (`datawise.tase.co.il`,
 `TASE_API_KEY`). A new company offering shares scores as an IPO, follow-on equity as an offering, bonds lower.
 A prospectus moving from draft to final is a new event. This product does not carry general Maya filings.
 
+## AI harness and toolkit
+NewsRoom is developed with Claude Code. The *harness* is what steers and checks the agent; the *toolkit* is what it can call on.
+None of it is needed to run the app. The app's own optional Claude features are under *Summaries* and *Advice per story*.
+
+**Skills** (`.claude/skills/`): instructions that Claude Code loads by itself when a request matches, or when you type the name.
+
+| Skill | What for | Say, for example |
+|---|---|---|
+| [`/designing-dashboard`](.claude/skills/designing-dashboard/SKILL.md) | The look of the portfolio board and the news page: widgets, charts, colours, phone view. Has a browser check with invented data | "add a widget with my dividends per company", "the board feels crowded" |
+| [`/adding-summarize-button`](.claude/skills/adding-summarize-button/SKILL.md) | The Summarize button and its 110-word limit. Has a word-count check | "make the summaries shorter" |
+
+**Agents, commands, hooks, MCP servers**: none in this project. Reviews use Claude Code's built-in `/code-review`.
+
+**Harness**
+
+| Part | What it does |
+|---|---|
+| [CLAUDE.md](CLAUDE.md) | Rules and traps, read at the start of every session |
+| [docs/SDLC.md](docs/SDLC.md) | The steps from idea to live, what needs the owner's word, the roadmap |
+| [evals/](evals/score.py) | 280 real headlines with the right companies; a change that gets fewer right is blocked |
+| [tests/test_faults.py](tests/test_faults.py) | Makes every outside source fail on purpose |
+| [tests/test_toolkit.py](tests/test_toolkit.py) | Fails when a skill, agent, hook or workflow is missing from this section, or a skill breaks the format rules |
+| [ci.yml](.github/workflows/ci.yml) | Runs `tests`, `evals`, `lint` and `secrets` on every pull request; `main` accepts nothing else |
+| [deploy.ps1](deploy.ps1) | The only way to the live service; returns to the previous version if the new one doesn't start |
+| Task board | GitHub issues on the owner's private project board; how it is used is in docs/SDLC.md |
+
+This section changes in the same pull request as the thing it describes.
+
 ## Tests and changes
 How a change goes from idea to live, and the roadmap: [docs/SDLC.md](docs/SDLC.md).
 
