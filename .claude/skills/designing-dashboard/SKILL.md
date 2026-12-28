@@ -1,6 +1,6 @@
 ---
 name: designing-dashboard
-description: Designs and restyles the NewsRoom web pages, above all the portfolio dashboard (widgets, charts, tables, colours, dark mode, layout, phone view, "?" explanations, dialogs), and checks the result in a real browser. Use when asked to add, change, move, resize or remove a widget, KPI, chart or table column, to show or hide something on the dashboard or in the holdings table ("can it also show..."), to make the dashboard or the news page look better, clearer or more modern, to fix something cut off, crowded, misaligned or hard to read, or to review the design, and before editing portfolio.html, portfolio.css, portfolio.js, metric-help.js or the styles in index.html. Do NOT use for how a figure is calculated, price sources, imports, news matching, scoring or deployment when nothing on screen changes, nor for the Summarize button's behaviour (use adding-summarize-button).
+description: Designs and restyles the NewsRoom web pages, above all the portfolio dashboard (widgets, charts, tables, colours, dark mode, layout, phone view, "?" explanations, dialogs, toggles, confirm and heart buttons, option lists, search boxes, animations), and checks the result in a real browser. Use when asked to add, change, move, resize or remove a widget, KPI, chart or table column, to show or hide something on the dashboard or in the holdings table ("can it also show..."), to make the dashboard or the news page look or feel better, clearer, smoother or more modern, to fix something cut off, crowded, misaligned or hard to read, or to review the design, and before editing portfolio.html, portfolio.css, portfolio.js, metric-help.js or the styles in index.html. Do NOT use for how a figure is calculated, price sources, imports, news matching, scoring or deployment when nothing on screen changes, nor for the Summarize button's behaviour (use adding-summarize-button).
 ---
 
 # Designing the NewsRoom dashboard
@@ -43,7 +43,21 @@ All in `newsroom/static/`: `portfolio.js` (`WIDGETS`, `COLUMNS`, building blocks
 No pies or donuts ("By holding" is the owner's one exception), gauges, 3D, or two scales in one chart.
 - Any new chart or colour: load the `dataviz` skill as well. It has the method and the palette check; this skill has the project's values and wins where they differ.
 - Adding or changing a widget, column or `?` text: read [references/widgets.md](references/widgets.md).
+- Any toggle, confirm or delete button, option list, search or heart button: read [references/interactions.md](references/interactions.md) and use its ready code.
 - Colours, spacing, wording, dialogs, phone view, or anything on the news page: read [references/design-system.md](references/design-system.md).
+
+### House interactions
+The owner chose how these controls feel. Use the code in `assets/`; the details are in [references/interactions.md](references/interactions.md).
+
+| Control | What it does |
+|---|---|
+| Toggle | Squashes when pressed, springs back |
+| Confirm button (delete, reset) | Hold to confirm: fills with liquid until the hold is done |
+| Option list (periods, currency, tabs) | One pill glides to the new choice |
+| Search | The button itself grows into the text box, in place |
+| Heart button, when asked for | Fills with liquid when pressed |
+
+After changing their code: `python ${CLAUDE_SKILL_DIR}/scripts/check_interactions.py`
 
 ### Rules that are never traded away
 - Colours come from the CSS variables, never typed into `portfolio.js`. A new or changed one gets a light and a dark value.
@@ -60,6 +74,8 @@ No pies or donuts ("By holding" is the owner's one exception), gauges, 3D, or tw
 **"The dashboard feels crowded"**: open request. Pictures first, then up to three proposals, such as a smaller starter board, shorter notes or fewer columns shown at first. Wait for the choice.
 
 **"This title is cut off on my phone"**: a defect. Reproduce it with the script, fix it, and look at the other widgets in the phone picture too.
+
+**"Let me remove a holding"**: a confirm button, so `holdToConfirm` with "Hold to delete", in the holding's dialog.
 
 ## Troubleshooting
 | The script says | Cause and fix |

@@ -48,5 +48,7 @@ def test_skill_format(folder):
     assert len(body.split()) < 5000
     linked = re.findall(r"\]\(([^):#]+)\)", body) + re.findall(r"\$\{CLAUDE_SKILL_DIR\}/([\w./-]+\w)", body)
     assert [x for x in linked if not (folder / x).exists()] == []
-    unlinked = [p.name for kind in ("reference", "references", "scripts") for p in (folder / kind).glob("*.*") if p.name not in body]
+    texts = body + "".join(p.read_text(encoding="utf-8") for p in folder.glob("reference*/*.md"))
+    unlinked = [p.name for p in (folder / "assets").glob("*.*") if p.name not in texts]
+    unlinked += [p.name for kind in ("reference", "references", "scripts") for p in (folder / kind).glob("*.*") if p.name not in body]
     assert unlinked == []                # a file the skill never mentions is never read
