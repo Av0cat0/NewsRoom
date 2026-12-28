@@ -1,6 +1,6 @@
-"""Try the five house interactions in a real browser: mouse, touch-style taps, keyboard and reduced motion.
+"""Try the six house interactions in a real browser: mouse, touch-style taps, keyboard and reduced motion.
 
-    python .claude/skills/designing-dashboard/scripts/check_interactions.py [--shots FOLDER]
+    python .claude/skills/designing-dashboard/scripts/check_interactions.py [--look light|dark|calm|phone] [--shots FOLDER]
 
 Exit 0 = all work. Opens assets/interactions-demo.html from disk: no server, no network. Needs Edge and Playwright.
 """
@@ -26,6 +26,7 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--shots", help="folder for the pictures (default: a new temporary folder)")
+    ap.add_argument("--look", choices=["light", "dark", "calm", "phone"], help="only this one; the four can run side by side")
     args = ap.parse_args()
     try:
         from playwright.sync_api import sync_playwright
@@ -43,6 +44,8 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge")
         for look, options in (("light", {}), ("dark", {"color_scheme": "dark"}), ("calm", {"reduced_motion": "reduce"}), ("phone", {"viewport": {"width": 390, "height": 800}, "has_touch": True})):
+            if args.look and look != args.look:
+                continue
             page = browser.new_context(**{"viewport": {"width": 960, "height": 800}, **options}).new_page()
             page.set_default_timeout(5000)
             errors = []
@@ -120,7 +123,7 @@ def main():
             half = page.evaluate(PARTWAY, ["#ranges button:nth-child(1)", "#ranges .pill", "x"])
             landed = box("#ranges .pill")
             ok(f"{look}: pill glides", half is None if look == "calm" else half is not None and end["x"] + 2 < half < start["x"] - 2, f"{start['x']:.0f} > {half and round(half)} > {landed['x']:.0f}")
-            ok(f"{look}: pill lands on the choice", abs(landed["x"] - end["x"]) < 1.5 and abs(landed["width"] - end["width"]) < 1.5 and page.locator(".pill").count() == 1)
+            ok(f"{look}: pill lands on the choice", abs(landed["x"] - end["x"]) < 1.5 and abs(landed["width"] - end["width"]) < 1.5 and page.locator("#ranges .pill").count() == 1)
 
             # 4 search
             for row in ("#row", "#full"):
@@ -155,6 +158,30 @@ def main():
             page.click(".heart >> nth=0")
             page.wait_for_timeout(500)
             ok(f"{look}: heart empties again", page.evaluate(level) == 24)
+
+            # 6 number pop-in: [text at once, characters moving, all characters], part-way
+            pop = """(sel) => { document.querySelector(sel).click(); const e = document.querySelector('#money .amount'), all = e.getAnimations({subtree: true});
+              all.forEach((a) => { a.pause(); a.currentTime = a.effect.getTiming().delay + 90; }); return [e.textContent, all.length, e.children.length, e.offsetHeight]; }"""
+            finish = "document.querySelector('#money .amount').getAnimations({subtree: true}).forEach((a) => a.finish())"
+            plain = "document.querySelector('#money .amount').children.length"
+            height = page.evaluate("document.querySelector('#money .amount').offsetHeight")
+            ok(f"{look}: an amount doesn't move when first shown", page.evaluate(plain) == 0)
+            text, moving, _, tall = page.evaluate(pop, "#periods button:nth-child(2)")
+            ok(f"{look}: another period pops the amount in", text == "₪18,930.25" and ((moving > 3) if look != "calm" else moving == 0), f"{text}, {moving} moving")
+            ok(f"{look}: the amount keeps its place", tall == height, f"{height} > {tall}")
+            page.locator("#money").screenshot(path=str(shots / f"{look}-amount.png"))
+            page.evaluate(finish)
+            page.wait_for_timeout(50)
+            ok(f"{look}: afterwards it is plain text", page.evaluate(plain) == 0 and page.inner_text("#money") == "₪18,930.25")
+            text, moving, _, _ = page.evaluate(pop, "#tick")
+            ok(f"{look}: a small change moves only its digits", text == "₪18,930.28" and moving == (look != "calm"), f"{moving} moving")
+            page.evaluate(finish)
+            page.wait_for_timeout(50)
+            ok(f"{look}: the same amount redrawn stays still", page.evaluate(pop, "#same")[1:3] == [0, 0])
+            page.evaluate("document.querySelector('#periods button:nth-child(1)').click(); document.querySelector('#periods button:nth-child(3)').click()")
+            page.wait_for_timeout(800)
+            ok(f"{look}: two quick changes end on the last", page.inner_text("#money") == "₪41,877.90" and page.evaluate(plain) == 0)
+
             page.mouse.move(5, 5)
             ok(f"{look}: nothing moves by itself", page.wait_for_timeout(300) is None and page.evaluate("document.getAnimations().length") == 0)
             ok(f"{look}: no script errors", not errors, str(errors[:2]))

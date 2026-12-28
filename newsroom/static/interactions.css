@@ -1,4 +1,4 @@
-/* The five house interactions. Uses the colour variables of the page (portfolio.css). Behaviour: interactions.js. */
+/* The six house interactions. Uses the colour variables of the page (portfolio.css). Behaviour: interactions.js. */
 :root { --heart: #dc2438; --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 8' preserveAspectRatio='none'%3E%3Cpath d='M0 4Q10 -3 20 4T40 4V8H0Z'/%3E%3C/svg%3E"); }
 @media (prefers-color-scheme: dark) { :root { --heart: #ff5c70; } }
 
@@ -59,6 +59,11 @@ button.heart:disabled { opacity: 1; cursor: default; }                /* shown a
 .heart[aria-pressed="true"] .level { transform: translateY(0); }
 .heart.moving .wave { animation: heart-wave .6s linear infinite; }
 @keyframes heart-wave { to { transform: translateX(-12px); } }
+
+/* 6. number pop-in: digits of equal width, so nothing around the amount shifts */
+.amount { font-variant-numeric: tabular-nums; }
+.amount.popping { white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+.amount.popping > span { display: inline-block; white-space: pre; }
 
 /* less motion: the state and the progress stay visible, the movement goes */
 @media (prefers-reduced-motion: reduce) {

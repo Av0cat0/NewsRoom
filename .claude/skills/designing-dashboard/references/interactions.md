@@ -1,11 +1,11 @@
 # House interactions
 
-The owner chose these five (2026-12-28), and they are in use on both pages. Every new control of these kinds follows them. Still in the old form: the search and company boxes on the news page. Offer it, do not convert them unasked.
+The owner chose these six (2026-12-28). The first five are in use on both pages; number pop-in is ready but not yet connected to the board's existing amounts. Everything new of these kinds follows them. Still in the old form: the search and company boxes on the news page. Offer it, do not convert them unasked.
 
-Contents: how to use the code, then toggle squash, hold to confirm, pill glide, expanding search, liquid heart, shared rules.
+Contents: how to use the code, then toggle squash, hold to confirm, pill glide, expanding search, liquid heart, number pop-in, shared rules.
 
 ## Use the code, don't rewrite it
-Working code: `newsroom/static/interactions.js` and `interactions.css`, loaded by both pages. `assets/interactions-demo.html` shows all five with that same code (open it in a browser, no server needed).
+Working code: `newsroom/static/interactions.js` and `interactions.css`, loaded by both pages. `assets/interactions-demo.html` shows all six with that same code (open it in a browser, no server needed).
 
 1. Connect the control as shown below. In `portfolio.js`, `options()` makes a finished pill list and `favouriteButton()` the heart of a widget.
 2. After changing the shared code, run `scripts/check_interactions.py` (about 35 seconds) and look at its pictures.
@@ -46,7 +46,16 @@ When a request includes a heart button, pressing it fills the heart with liquid 
 - Only when a heart is asked for. The star that keeps a story stays a star.
 - Favourite widgets: while customizing, every widget has a heart to press. Otherwise only the filled hearts show, as a mark that cannot be pressed. They are saved in the database by widget id, apart from the layout, so they survive a reset, removing the widget and a new version.
 
+## 6. Number pop-in
+Every number that is an amount of money changes in place with a pop-in: the new digits rise into the spot of the old ones. It applies when the market value changes, and when another period or currency gives another amount.
+- `Interactions.popNumber(element, M(value), "value.main")` puts the text in and returns the element. Call it on every draw; it decides whether to move.
+- The key names the place on the board, not the period or currency: `"unrealized.main"`, `"holdings." + id + ".value"`. The same key across redraws is what makes it work; two places never share one.
+- Only the digits that changed move. The first showing and a redraw with the same amount stay still.
+- Money only: values, gains, costs, prices, dividends, cash. Percentages, ratios, quantities, counts and dates simply change.
+- Never count up through amounts that were never true, and never flash a colour: green and red still mean gain and loss only.
+- Not for amounts inside a chart, its axis or tooltip, nor in a box where the owner types.
+
 ## Shared rules
-- Movement only answers a press; nothing moves by itself, and nothing lasts longer than 0.7 seconds except a hold.
-- People who ask their system for less motion keep the state and the hold's rising level, without waves, squash or glide.
+- Movement only answers a press or an amount of money that really changed; nothing else moves by itself, and nothing lasts longer than 0.7 seconds except a hold.
+- People who ask their system for less motion keep the state and the hold's rising level, without waves, squash, glide or pop-in.
 - Everything works by keyboard, and the action never waits for the animation (the hold is the one exception).

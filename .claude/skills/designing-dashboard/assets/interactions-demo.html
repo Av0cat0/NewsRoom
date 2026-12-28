@@ -8,6 +8,7 @@
 <section><h2>3. Pill glide</h2><p>Choose another period.</p><div class="bar"><div class="seg" role="group" aria-label="Period" id="ranges"></div></div></section>
 <section><h2>4. Expanding search</h2><p>The button grows where it stands. Esc closes it.</p><div class="bar" id="row"><span class="grow"></span></div><div class="bar" id="full" style="margin-top:12px"><button type="button">All sectors</button><button type="button">All events</button><button type="button">All sources</button><button type="button">Last 48 hours</button><button type="button">Any advice</button><button type="button">Has a company</button><button type="button">Reset</button></div></section>
 <section><h2>5. Liquid heart</h2><p>Press to fill, press again to empty.</p><div class="bar" id="hearts"></div></section>
+<section><h2>6. Number pop-in</h2><p>Choose a period, or let the market move. Only the digits that changed pop in.</p><div class="bar"><div class="seg" role="group" aria-label="Gain period" id="periods"></div><button type="button" id="tick">Market moves</button><button type="button" id="same">Redraw, same amount</button></div><div id="money"></div></section>
 </main><script src="../../../../newsroom/static/interactions.js"></script><script>
 let confirmed = 0;
 const $ = (id) => document.getElementById(id), names = ["1M", "3M", "6M", "This year", "1Y", "3Y", "All"];
@@ -16,4 +17,9 @@ const fill = (now) => { $("ranges").textContent = ""; names.forEach((n) => { con
 fill("All"); Interactions.glide($("ranges"));                       // rebuilt on every press, as the real board does
 $("row").prepend(Interactions.expandingSearch({ label: "Search titles" }).root); $("full").append(Interactions.expandingSearch({ label: "Search companies" }).root);
 $("hearts").append(Interactions.heartButton({ label: "Favourite Apple" }).button, Interactions.heartButton({ label: "Favourite Intel", pressed: true }).button);
+const gains = { "1M": 1204.5, "1Y": 18930.25, "All": 41877.9 }; let period = "1M";
+const show = () => { const b = document.createElement("div"); b.className = "big"; $("money").replaceChildren(b); Interactions.popNumber(b, "₪" + gains[period].toLocaleString("en", { minimumFractionDigits: 2 }), "demo.gain"); };      // a new element every time, as the real board does
+const periods = () => { $("periods").textContent = ""; Object.keys(gains).forEach((n) => { const b = document.createElement("button"); b.type = "button"; b.textContent = n; b.setAttribute("aria-pressed", String(n === period)); b.onclick = () => { period = n; periods(); show(); }; $("periods").append(b); }); };
+periods(); show(); Interactions.glide($("periods"));
+$("tick").onclick = () => { gains[period] = Math.round(gains[period] * 100 + 3) / 100; show(); }; $("same").onclick = show;
 </script></body></html>

@@ -191,7 +191,7 @@ None of it is needed to run the app. The app's own optional Claude features are 
 
 | Skill | What for | Say, for example |
 |---|---|---|
-| [`/designing-dashboard`](.claude/skills/designing-dashboard/SKILL.md) | The look of the portfolio board and the news page: widgets, charts, colours, phone view, and five ready interactions (toggle squash, hold to confirm, pill glide, expanding search, liquid heart). Has browser checks with invented data | "add a widget with my dividends per company", "the board feels crowded" |
+| [`/designing-dashboard`](.claude/skills/designing-dashboard/SKILL.md) | The look of the portfolio board and the news page: widgets, charts, colours, phone view, and six ready interactions (toggle squash, hold to confirm, pill glide, expanding search, liquid heart, number pop-in for amounts of money). Has browser checks with invented data | "add a widget with my dividends per company", "the board feels crowded" |
 | [`/adding-summarize-button`](.claude/skills/adding-summarize-button/SKILL.md) | The Summarize button and its 110-word limit. Has a word-count check | "make the summaries shorter" |
 
 **Agents, commands, hooks, MCP servers**: none in this project. Reviews use Claude Code's built-in `/code-review`.
