@@ -15,6 +15,7 @@ CSS variables at the top of `portfolio.css`, with a second set for dark mode (it
 | `--up`, `--down`, `--mid` | Blue above, red below and grey at zero, inside charts and heat maps |
 | `--s1` ... `--s8`, `--rest` | Chart series in this fixed order; everything else |
 | `--grid`, `--axis` | Chart lines |
+| `--heart` | Heart buttons only (in `interactions.css`) |
 
 Text needs a contrast of 4.5 on its background; the script measures the main pairs in both modes.
 
@@ -36,7 +37,8 @@ Names and headlines may be Hebrew inside an English page. Give the element `dir=
 
 ## Controls and pop-ups
 - `?` and other pop-ups (`openPop`) block nothing and close with Esc, the × or a click elsewhere.
-- Use a dialog only for entering or changing data. Deleting asks once more in the same button.
+- Toggles, confirm buttons, option lists, search and hearts follow [interactions.md](interactions.md).
+- Use a dialog only for entering or changing data. Deleting is a hold-to-confirm button (older ones still ask "Really delete?").
 - Moving and resizing only work after *Customize*, also with the arrow keys (Shift resizes).
 - Answer a click within a tenth of a second, even if only with "Getting the price…".
 - Animations are short and off for people who ask for reduced motion. Small round buttons keep a 28 px touch area.

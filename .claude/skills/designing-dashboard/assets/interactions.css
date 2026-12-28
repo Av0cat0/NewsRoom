@@ -1,0 +1,63 @@
+/* The five house interactions. Uses the colour variables of the page (portfolio.css). Behaviour: interactions.js. */
+:root { --heart: #d6336c; --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 8' preserveAspectRatio='none'%3E%3Cpath d='M0 4Q10 -3 20 4T40 4V8H0Z'/%3E%3C/svg%3E"); }
+@media (prefers-color-scheme: dark) { :root { --heart: #ff7aa8; } }
+
+/* 1. toggle squash: flat while pressed; interactions.js adds the bounce back */
+.squash { transition: transform .09s ease-out; }
+.squash:active:not(:disabled) { transform: scale(1.12, .78); }
+.switch { appearance: none; flex: none; width: 40px; height: 24px; margin: 0; padding: 0; border: 1px solid var(--muted); border-radius: 12px; background: var(--chip); cursor: pointer; position: relative; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 8px; background: var(--muted); transition: transform .18s ease-out, width .12s; }
+.switch:active::after { width: 20px; }
+.switch:checked { background: var(--accent); border-color: var(--accent); }
+.switch:checked::after { background: var(--on-accent); transform: translateX(16px); }
+.switch:checked:active::after { transform: translateX(12px); }
+
+/* 2. hold to confirm: liquid rises behind the label */
+button.hold { position: relative; isolation: isolate; overflow: hidden; border: 1px solid var(--bad); border-radius: 7px; padding: 6px 14px; background: var(--panel); color: var(--ink); cursor: pointer;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hold .liquid { position: absolute; z-index: -1; left: 0; right: 0; top: -8px; bottom: 0; transform: translateY(100%); pointer-events: none; }
+.hold .liquid::before, .hold .liquid::after { content: ""; position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--bad) 34%, var(--panel)); }
+.hold .liquid::before { top: 0; height: 8px; -webkit-mask: var(--wave) 0 0 / 40px 8px repeat-x; mask: var(--wave) 0 0 / 40px 8px repeat-x; }
+.hold .liquid::after { top: 7.5px; bottom: 0; }
+.hold.holding .liquid::before { animation: wave .7s linear infinite; }
+@keyframes wave { to { -webkit-mask-position: 40px 0; mask-position: 40px 0; } }
+
+/* 3. pill glide: one pill moves between the options */
+.glide { position: relative; isolation: isolate; }
+.glide > .pill { position: absolute; z-index: -1; left: 0; top: 0; border-radius: 6px; background: var(--accent); pointer-events: none; }
+.seg.glide button[aria-pressed="true"] { background: transparent; color: var(--on-accent); }
+.seg.glide button { transition: color .2s; }
+
+/* 4. expanding search: the button itself grows into the box */
+.xsearch { position: relative; flex: none; width: 34px; height: 34px; }
+.xsearch .shell { position: absolute; top: 0; left: 0; display: flex; width: 34px; height: 34px; overflow: hidden; border: 1px solid var(--line); border-radius: 17px; background: var(--panel); z-index: 4;
+  transition: width .24s cubic-bezier(.2, .8, .2, 1), border-radius .24s; }
+.xsearch.from-right .shell { left: auto; right: 0; flex-direction: row-reverse; }
+.xsearch.in-row { transition: width .24s cubic-bezier(.2, .8, .2, 1); }
+.xsearch.open .shell { border-radius: 9px; border-color: var(--accent); }
+.xsearch .shell button { flex: none; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.xsearch .shell button:hover { color: var(--ink); }
+.xsearch.has-text .shell button { color: var(--accent); }
+.xsearch svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.xsearch .shell input { flex: 1; min-width: 0; border: 0; padding: 0 8px 0 2px; background: none; color: var(--ink); font-size: 14px; opacity: 0; visibility: hidden; transition: opacity .16s .06s, visibility 0s .24s; }
+.xsearch.from-right .shell input { padding-left: 12px; }
+.xsearch .shell input:focus { outline: none; }                       /* the shell's coloured border shows the focus */
+.xsearch.open .shell input { opacity: 1; visibility: visible; transition: opacity .16s .06s; }
+
+/* 5. liquid heart */
+button.heart { width: 36px; height: 36px; padding: 6px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }      /* "button" outweighs .bar button */
+button.heart:hover, button.heart[aria-pressed="true"] { color: var(--heart); }
+.heart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.heart .line { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.heart .level { fill: var(--heart); transform: translateY(24px); }
+.heart[aria-pressed="true"] .level { transform: translateY(0); }
+.heart.moving .wave { animation: heart-wave .6s linear infinite; }
+@keyframes heart-wave { to { transform: translateX(-12px); } }
+
+/* less motion: the state and the progress stay visible, the movement goes */
+@media (prefers-reduced-motion: reduce) {
+  .squash, .squash:active:not(:disabled), .xsearch.in-row, .xsearch .shell, .xsearch .shell input, .xsearch.open .shell input, .switch::after, .seg.glide button { transition: none; transform: none; }
+  .switch:checked::after { transform: translateX(16px); }
+  .hold.holding .liquid::before, .heart.moving .wave { animation: none; }
+}
+@media (forced-colors: active) { .seg.glide button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
