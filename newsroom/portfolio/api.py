@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import threading
 from datetime import date
 from pathlib import Path
 
@@ -86,6 +87,7 @@ def import_trades(svc: PortfolioService, source: str, rows: list[dict]) -> list[
 def create_blueprint(svc: PortfolioService) -> Blueprint:
     bp = Blueprint("portfolio", __name__)
     store = svc.store
+    favourites_lock = threading.Lock()
 
     def body() -> dict:
         b = request.get_json(silent=True)
@@ -114,7 +116,8 @@ def create_blueprint(svc: PortfolioService) -> Blueprint:
         out = svc.summary(ccy if ccy in ("ILS", "USD") else "ILS", rng if rng in RANGES else "all", pick("bench", None))
         if out["empty"] and svc.catalog.stale() and not svc.refreshing:
             svc.kick()                              # first visit: fetch the instrument lists while the user looks around
-        return jsonify(**out, layout=store.setting("layout"), columns=store.setting("columns"), catalog=svc.catalog.count())
+        return jsonify(**out, layout=store.setting("layout"), columns=store.setting("columns"),
+                       favourites=store.setting("favourites", []), catalog=svc.catalog.count())
 
     @bp.get("/api/portfolio/search")
     def search():
@@ -223,6 +226,18 @@ def create_blueprint(svc: PortfolioService) -> Blueprint:
         if cols is not None and (not isinstance(cols, list) or len(cols) > 50 or not all(isinstance(c, str) and len(c) < 30 for c in cols)):
             raise InputError("Bad request")
         store.set_setting("columns", cols)
+        return jsonify(ok=True)
+
+    @bp.post("/api/portfolio/favourite")
+    def favourite():
+        """Mark or unmark one widget. Kept apart from the layout, so resetting the board does not forget it."""
+        b = body()
+        wid, on = b.get("id"), b.get("on")
+        if not isinstance(wid, str) or not re.fullmatch(r"[a-z0-9_]{1,30}", wid) or not isinstance(on, bool):
+            raise InputError("Bad request")
+        with favourites_lock:                       # hearts pressed quickly one after the other arrive on different threads
+            ids = [i for i in store.setting("favourites", []) if i != wid] + [wid] * on
+            store.set_setting("favourites", ids[-100:])
         return jsonify(ok=True)
 
     @bp.post("/api/portfolio/refresh")

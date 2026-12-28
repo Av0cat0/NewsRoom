@@ -1,19 +1,19 @@
 # House interactions
 
-The owner chose these five (2026-12-28). They are the default for every new control of that kind, and for an old one when it is changed anyway. Do not convert the rest of the app unasked: offer it.
+The owner chose these five (2026-12-28), and they are in use on both pages. Every new control of these kinds follows them. Still in the old form: the search and company boxes on the news page. Offer it, do not convert them unasked.
 
 Contents: how to use the code, then toggle squash, hold to confirm, pill glide, expanding search, liquid heart, shared rules.
 
 ## Use the code, don't rewrite it
-Working code is in `assets/interactions.js` and `assets/interactions.css`; `assets/interactions-demo.html` shows all five (open it in a browser, no server needed).
+Working code: `newsroom/static/interactions.js` and `interactions.css`, loaded by both pages. `assets/interactions-demo.html` shows all five with that same code (open it in a browser, no server needed).
 
-1. If `newsroom/static/interactions.js` exists, that is the app's copy: use it. If not, copy both files to `newsroom/static/` and load them in the page, the script before `portfolio.js`, the styles after `portfolio.css`. `index.html` has no `--on-accent`: add it there in light and dark.
-2. Connect the control as shown below.
-3. A change goes into both copies. Then run `scripts/check_interactions.py` (about 35 seconds) and look at its pictures, and run `scripts/check_board.py` for the page itself.
+1. Connect the control as shown below. In `portfolio.js`, `options()` makes a finished pill list and `favouriteButton()` the heart of a widget.
+2. After changing the shared code, run `scripts/check_interactions.py` (about 35 seconds) and look at its pictures.
+3. `scripts/check_board.py` reports a toggle without squash, an option list without a pill and a delete or reset button without a hold, in the dialogs too. Add a new dialog to its `DIALOGS`.
 
 ## 1. Toggle squash
 Every toggle goes flat while pressed and springs back: switches, checkboxes, on/off icon buttons (the star, the table button).
-- Add `class="squash"`. A setting that applies at once is a switch: `<input type="checkbox" class="switch squash">`. Choosing several items from a list stays a checkbox.
+- Add `class="squash"`. A setting that applies at once is a switch: `<input type="checkbox" class="switch squash">`. Putting widgets on the board is a switch too. Choosing several items from a list stays a checkbox.
 - Not for ordinary buttons or for the options of a pill group: those have their own answer.
 
 ## 2. Hold to confirm
@@ -33,17 +33,18 @@ In a short list of options where one is chosen (period, currency, bought/sold, t
 ## 4. Expanding search
 Search is a round button with a magnifier. Pressed, that same button grows into the text box, where it stands, with the magnifier still in place and the cursor ready.
 - `const s = Interactions.expandingSearch({ label: "Search titles" })`; place `s.root`, listen to `s.input`.
-- Never swap the button for a box, open a dialog for it, or move it. It grows into free space in its row; with none, it floats over its neighbours, towards the side with room.
+- Never swap the button for a box, open a dialog for it, or move it. It grows into free space in its row (to the left when that space is before it, so the magnifier stays put); with none, it floats over its neighbours, towards the side with room.
 - Esc empties and closes it. Closed with a search still on, the icon is coloured and its label names the search.
-- A list of suggestions goes under `s.root`, outside the `.shell`, or it is cut off.
-- Exception, always open: where searching is the only thing to do, such as "Add your first instrument" and the Add instrument dialog.
+- Suggestions and messages go in a `.drop` element in `s.root`, outside the `.shell`. *Add instrument* does this: `picker(onPick, s)`.
+- Exception, always open: where searching is the only thing to do, such as "Add your first instrument".
 
 ## 5. Liquid heart
 When a request includes a heart button, pressing it fills the heart with liquid from the bottom; pressing again empties it.
 - `Interactions.heartButton({ label: "Favourite Apple", pressed, onToggle: async (on) => { ... } }).button`. If `onToggle` fails, the heart returns to what it was; also say so with `toast()`.
 - The label names the thing and stays the same; `aria-pressed` carries the state.
-- Colour `--heart`, a pink used for nothing else, so it isn't read as a loss.
+- Red (`--heart`), empty or filled: the owner asked for red. It is used for nothing else.
 - Only when a heart is asked for. The star that keeps a story stays a star.
+- Favourite widgets: while customizing, every widget has a heart to press. Otherwise only the filled hearts show, as a mark that cannot be pressed. They are saved in the database by widget id, apart from the layout, so they survive a reset, removing the widget and a new version.
 
 ## Shared rules
 - Movement only answers a press; nothing moves by itself, and nothing lasts longer than 0.7 seconds except a hold.

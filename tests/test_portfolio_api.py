@@ -161,6 +161,19 @@ def test_import_is_safe_to_repeat(web):
     assert qty == {"LUMI.TA": 6, "AAPL": 2} and all(r["status"] != "added" for r in again)
 
 
+def test_favourites_survive_a_layout_reset_and_a_new_version(web, app, cfg, yahoo):
+    buy(web, "AAPL")
+    fav = lambda wid, on: web.post("/api/portfolio/favourite", json={"id": wid, "on": on}).status_code
+    assert summary(web)["favourites"] == []
+    assert [fav("value", True), fav("history", True), fav("value", True), fav("day", True), fav("day", False)] == [200] * 5
+    web.post("/api/portfolio/layout", json={"layout": None})
+    assert summary(web)["favourites"] == ["history", "value"]
+    assert fav("<b>", True) == fav("value", "yes") == fav(None, True) == 400
+    path = app.store.db.execute("PRAGMA database_list").fetchone()["file"]                     # a new version starts on the same database
+    again = create_app(app.store, cfg, portfolio=PortfolioService(path, cfg, yahoo, FakeFunder(), FakeTheMarker(), background=False)).test_client()
+    assert summary(again)["favourites"] == ["history", "value"]
+
+
 def test_layout_view_columns_targets_and_cash_are_saved(web, svc):
     inst, _ = buy(web, "604611", qty=10)
     layout = [{"id": "value", "x": 0, "y": 0, "w": 3, "h": 2}]

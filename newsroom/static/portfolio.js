@@ -83,6 +83,12 @@ function split(items) {                                              // one whol
       it.pct >= .1 ? pct(it.pct, { sign: false, digits: 0 }) : ""))),
     el("div", { class: "legend" }, items.map((it, i) => el("span", {}, el("i", { style: "background:" + colour(i) }), it.name + (it.pct < .1 ? " " + pct(it.pct, { sign: false }) : ""))))];
 }
+/** A short list where one is chosen, with a pill that glides. Returns {root, value, set}. */
+function options(label, items, now, onPick, root = el("div", { class: "seg" })) {
+  const buttons = items.map(([v, l]) => el("button", { type: "button", "aria-pressed": String(v === now), onclick: () => { if (v !== o.value) { o.set(v); if (onPick) onPick(v); } } }, l));
+  const o = { root, value: now, set(v) { o.value = v; buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(items[i][0] === v))); } };
+  root.setAttribute("role", "group"); root.setAttribute("aria-label", label); root.append(...buttons); Interactions.glide(root); return o;
+}
 function table(cols, rows, cls) {                                     // cols: [label, isNumber]
   return el("table", { class: cls || "" }, el("thead", {}, el("tr", {}, cols.map(([l, n]) => el("th", { class: n ? "num" : "", text: l })))),
     el("tbody", {}, rows.map((r) => el("tr", {}, r.map((c, i) => el("td", { class: cols[i][1] ? "num" : "", dir: cols[i][1] ? false : "auto" }, c))))));
@@ -290,7 +296,7 @@ function holdingsWidget() {
 function columnsMenu(anchor) {
   const box = $("columns"), shown = new Set(shownColumns()); box.textContent = "";
   box.append(el("button", { type: "button", class: "x", "aria-label": "Close", onclick: () => closePop(box) }, "×"), el("h4", { text: "Columns" }), ...Object.entries(COLUMNS).map(([id, c]) =>
-    el("label", {}, el("input", { type: "checkbox", checked: shown.has(id), onchange: (e) => {
+    el("label", {}, el("input", { type: "checkbox", class: "squash", checked: shown.has(id), onchange: (e) => {
       e.target.checked ? shown.add(id) : shown.delete(id); D.columns = Object.keys(COLUMNS).filter((k) => shown.has(k)); draw("holdings");
       api("columns", { columns: D.columns }).catch((x) => toast(failText(x)));
     } }), " " + c[0])));
@@ -358,10 +364,22 @@ function draw(id) {
 const drawAll = () => { document.querySelectorAll(".grid-stack-item[gs-id]").forEach((n) => draw(n.getAttribute("gs-id"))); };
 const sized = new ResizeObserver((list) => list.forEach((e) => { const c = charts.get(e.target.closest(".grid-stack-item").getAttribute("gs-id")); if (c && e.contentRect.width) c.resize(); }));
 
+/** Favourites are kept in the database, apart from the layout: removing a widget or resetting the board does not forget them. */
+let favourites = null;
+function favouriteButton(id) {
+  const h = Interactions.heartButton({ label: "Favourite: " + WIDGETS[id].title, pressed: favourites.has(id), onToggle: async (on) => {
+    on ? favourites.add(id) : favourites.delete(id);
+    try { await api("favourite", { id, on }); } catch (e) { on ? favourites.delete(id) : favourites.add(id); toast("The favourite was not saved. " + failText(e)); throw e; }
+  } });
+  h.button.title = "Favourite"; return h.button;
+}
+/** Edit mode: every heart, to press. Otherwise only the filled ones, as a mark. */
+const showHeart = (id, b) => { b.disabled = !editing; b.hidden = !editing && !favourites.has(id); };
+
 function shell(id) {
-  const w = WIDGETS[id];
-  const head = el("div", { class: "w-head" }, el("h3", { id: "t-" + id, text: w.title }), helpButton(id, w.title), el("span", { class: "sub" }),
-    w.chart ? el("button", { type: "button", class: "tbl", title: "Show the numbers", "aria-label": `Show ${w.title} as a table`, "aria-pressed": String(asTable.has(id)), onclick: (e) => { asTable.has(id) ? asTable.delete(id) : asTable.add(id); e.currentTarget.setAttribute("aria-pressed", String(asTable.has(id))); draw(id); } }, "≡") : null,
+  const w = WIDGETS[id], heart = favouriteButton(id); showHeart(id, heart);
+  const head = el("div", { class: "w-head" }, el("h3", { id: "t-" + id, text: w.title }), helpButton(id, w.title), el("span", { class: "sub" }), heart,
+    w.chart ? el("button", { type: "button", class: "tbl squash", title: "Show the numbers", "aria-label": `Show ${w.title} as a table`, "aria-pressed": String(asTable.has(id)), onclick: (e) => { asTable.has(id) ? asTable.delete(id) : asTable.add(id); e.currentTarget.setAttribute("aria-pressed", String(asTable.has(id))); draw(id); } }, "≡") : null,
     el("button", { type: "button", class: "rm", hidden: !editing, "aria-label": `Remove ${w.title}`, title: "Remove from the board", onclick: () => removeWidget(id) }, "×"));
   head.addEventListener("keydown", (e) => nudge(e, id));
   return [head, el("div", { class: "w-body", role: "group", "aria-labelledby": "t-" + id })];
@@ -373,10 +391,10 @@ function place(item) {
   sized.observe(node.querySelector(".w-body")); if (editing) node.querySelector(".w-head").tabIndex = 0;
   return node;
 }
-function removeWidget(id) {
+function removeWidget(id, quietly) {
   const node = document.querySelector(`.grid-stack-item[gs-id="${id}"]`); if (!node) return;
   if (charts.has(id)) { charts.get(id).dispose(); charts.delete(id); }
-  sized.unobserve(node.querySelector(".w-body")); grid.removeWidget(node); boardState(); toast(`${WIDGETS[id].title} removed. You can add it again from Add widget.`);
+  sized.unobserve(node.querySelector(".w-body")); grid.removeWidget(node); boardState(); if (!quietly) toast(`${WIDGETS[id].title} removed. You can add it again from Add widget.`);
 }
 function nudge(e, id) {
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -414,8 +432,8 @@ function startBoard() {
   grid.on("change added removed", saveLayout);
 }
 function setEditing(on) {
-  editing = on; grid.setStatic(!on); document.body.classList.toggle("editing", on); $("editbar").hidden = !on; $("customize").hidden = on || !columns12; $("customize").setAttribute("aria-pressed", String(on));
-  document.querySelectorAll(".w-head").forEach((h) => { h.querySelector(".rm").hidden = !on; on ? (h.tabIndex = 0) : h.removeAttribute("tabindex"); });
+  editing = on; grid.setStatic(!on); document.body.classList.toggle("editing", on); $("editbar").hidden = !on; $("customize").hidden = on || !columns12;
+  document.querySelectorAll(".w-head").forEach((h) => { h.querySelector(".rm").hidden = !on; showHeart(h.closest(".grid-stack-item").getAttribute("gs-id"), h.querySelector(".heart")); on ? (h.tabIndex = 0) : h.removeAttribute("tabindex"); });
 }
 
 // ---- dialogs -----------------------------------------------------------------------------------------------------------------
@@ -429,11 +447,14 @@ for (const d of [dlg, $("widgets")]) d.addEventListener("pointerdown", (e) => { 
 
 /** The search bar: suggestions from the remembered list while typing, and a live look-up for anything not in it. */
 let pickers = 0;
-function picker(onPick) {
+function picker(onPick, inside) {                                     // inside: an expanding search to live in, instead of an open box
   const id = "opts" + ++pickers; let rows = [], at = -1, seq = 0, busy = false, timer;
-  const input = el("input", { type: "search", placeholder: "Paper number, ticker or name", "aria-label": "Search for an instrument", role: "combobox", "aria-expanded": "false", "aria-controls": id, "aria-autocomplete": "list", autocomplete: "off", spellcheck: "false", dir: "auto" });
+  const input = inside ? inside.input : el("input", { type: "search", placeholder: "Paper number, ticker or name", "aria-label": "Search for an instrument" });
+  for (const [k, v] of Object.entries({ role: "combobox", "aria-expanded": "false", "aria-controls": id, "aria-autocomplete": "list", autocomplete: "off", spellcheck: "false", dir: "auto" })) input.setAttribute(k, v);
   const list = el("ul", { class: "options", id, role: "listbox", "aria-label": "Instruments", hidden: true }), msg = el("div", { role: "status" });
-  const box = el("div", { class: "picker" }, input, list), root = el("div", {}, box, msg);
+  const box = inside ? inside.root : el("div", { class: "picker" }, input, list), root = inside ? inside.root : el("div", {}, box, msg);
+  if (inside) root.append(el("div", { class: "drop" }, list, msg));
+  list.addEventListener("mousedown", (e) => e.preventDefault());                    // choosing with the mouse must not take the focus, or the search closes first
   const show = (on) => { list.hidden = !on; input.setAttribute("aria-expanded", String(on)); };
   const mark = (i) => { at = i; [...list.children].forEach((li, k) => { li.setAttribute("aria-selected", String(k === i)); if (k === i) li.scrollIntoView({ block: "nearest" }); }); i >= 0 ? input.setAttribute("aria-activedescendant", `${id}-${i}`) : input.removeAttribute("aria-activedescendant"); };
   const say = (...t) => { msg.textContent = ""; if (t.length) msg.append(...t); };
@@ -470,13 +491,14 @@ function picker(onPick) {
   return { root, input, fillWith: (t) => { input.value = t; input.focus(); search(); } };
 }
 
+const CURRENCIES = ["ILS", "USD", "EUR", "GBP"].map((c) => [c, c]);
 /** Buy or sell form. tx: an existing transaction to change. */
 function tradeForm(inst, { tx, done } = {}) {
   let kind = tx ? tx.kind : "buy", typed = !!tx;
   const today = D.today, qty = el("input", { type: "number", min: 0, step: "any", required: true, value: tx && tx.qty }), cost = el("input", { type: "number", min: 0, step: "any", required: true, value: tx ? tx.price : inst.price != null ? +inst.price.toFixed(4) : null }),
     date = el("input", { type: "date", max: today, required: true, value: tx ? tx.date : today }), fee = el("input", { type: "number", min: 0, step: "any", value: tx && tx.fee ? tx.fee : null, placeholder: "0" });
   const sum = el("span", { class: "none" }), err = el("p", { class: "err", role: "alert", hidden: true }), hint = el("p", { class: "hint full", hidden: true, style: "margin:0" });
-  const seg = el("div", { class: "seg full", role: "group", "aria-label": "Buy or sell", style: "justify-self:start" }, ["buy", "sell"].map((k) => el("button", { type: "button", "aria-pressed": String(k === kind), style: "border:0;border-radius:0", onclick: (e) => { kind = k; [...seg.children].forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); update(); } }, k === "buy" ? "Bought" : "Sold")));
+  const seg = options("Buy or sell", [["buy", "Bought"], ["sell", "Sold"]], kind, (k) => { kind = k; update(); }).root; seg.classList.add("full"); seg.style.justifySelf = "start";
   function update() {
     const q = parseFloat(qty.value), p = parseFloat(cost.value), f = parseFloat(fee.value) || 0;
     sum.textContent = q > 0 && p > 0 ? `${kind === "buy" ? "Total cost" : "You received"} ${money(q * p + (kind === "buy" ? f : -f), inst.currency)}` : "";
@@ -497,19 +519,18 @@ function tradeForm(inst, { tx, done } = {}) {
   setTimeout(() => qty.focus()); update(); return form;
 }
 const tradeDialog = (inst, o) => openDialog(o && o.tx ? "Change transaction" : "Add to your portfolio", tradeForm(inst, o));
-function addDialog() { const p = picker((inst) => tradeDialog(inst)); openDialog("Add instrument", [p.root, el("div", { style: "height:min(300px,40vh)" })]); p.input.focus(); }
 function manualDialog(name, onPick) {
-  const n = el("input", { type: "text", required: true, maxlength: 120, value: name, dir: "auto" }), c = el("select", {}, ["ILS", "USD", "EUR", "GBP"].map((x) => el("option", { text: x }))), t = el("select", {}, [["stock", "Share"], ["fund", "Fund"], ["bond", "Bond"]].map(([v, l]) => el("option", { value: v, text: l }))),
+  const n = el("input", { type: "text", required: true, maxlength: 120, value: name, dir: "auto" }), c = options("Currency", CURRENCIES, "ILS"), t = options("Type", [["stock", "Share"], ["fund", "Fund"], ["bond", "Bond"]], "stock"),
     p = el("input", { type: "number", min: 0, step: "any", required: true }), err = el("p", { class: "err", role: "alert", hidden: true });
   openDialog("Add it yourself", el("form", { onsubmit: async (e) => { e.preventDefault(); try { onPick((await api("manual", { name: n.value, currency: c.value, type: t.value, price: +p.value })).instrument); } catch (x) { err.hidden = false; err.textContent = failText(x); } } },
     el("p", { class: "hint", text: "For something no free source lists. You update its price yourself: click its name in Holdings." }),
-    el("div", { class: "form" }, el("label", { class: "full" }, "Name", n), el("label", {}, "Type", t), el("label", {}, "Currency", c), el("label", {}, "Price now", p)), err, el("div", { class: "actions" }, el("button", { type: "submit", class: "primary" }, "Continue"))));
+    el("div", { class: "form" }, el("label", { class: "full" }, "Name", n), el("div", { class: "field" }, "Type", t.root), el("div", { class: "field" }, "Currency", c.root), el("label", {}, "Price now", p)), err, el("div", { class: "actions" }, el("button", { type: "submit", class: "primary" }, "Continue"))));
 }
 async function transactionsDialog(id) {
   let r; try { r = await api("transactions?id=" + id); } catch (e) { toast(failText(e)); return; }
   const inst = r.instrument, back = () => transactionsDialog(id), again = () => { D.holdings.some((h) => h.id === id) || r.rows.length > 1 ? back() : dlg.close(); };
-  const del = (t) => { const b = el("button", { type: "button", class: "link danger", onclick: async () => { if (b.dataset.sure) { try { await api("transaction/delete", { id: t.id }); toast("Deleted"); await load(); D.empty ? dlg.close() : again(); } catch (e) { err.hidden = false; err.textContent = failText(e); } }
-    else { b.dataset.sure = 1; b.textContent = "Really delete?"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Delete"; }, 4000); } } }, "Delete"); return b; };
+  const del = (t) => { const b = el("button", { type: "button", "aria-label": `Hold to delete: ${t.kind === "buy" ? "bought" : "sold"} on ${day(t.date)}` }, "Hold to delete");
+    Interactions.holdToConfirm(b, async () => { try { await api("transaction/delete", { id: t.id }); toast("Deleted"); await load(); D.empty ? dlg.close() : again(); } catch (e) { err.hidden = false; err.textContent = failText(e); } }); return b; };
   const err = el("p", { class: "err", role: "alert", hidden: true }), now = el("input", { type: "number", min: 0, step: "any", value: inst.price, "aria-label": "Price now" });
   openDialog(inst.name, [note([inst.symbol || inst.paper_no, inst.exchange, inst.currency].filter(Boolean).join(" · ")),
     r.rows.length ? table([["Date"], [""], ["Quantity", 1], ["Price", 1], ["Fee", 1], [""]], r.rows.slice().reverse().map((t) => [day(t.date), t.kind === "buy" ? "Bought" : "Sold", num(t.qty, 6), price(t.price, inst.currency), t.fee ? money(t.fee, inst.currency) : "-",
@@ -518,23 +539,29 @@ async function transactionsDialog(id) {
       el("button", { type: "button", class: "primary", onclick: () => tradeDialog(inst, { done: back }) }, "+ Buy or sell"))], true);
 }
 function cashDialog() {
-  const items = H().cash.items, c = el("select", {}, ["ILS", "USD", "EUR", "GBP"].map((x) => el("option", { text: x }))), a = el("input", { type: "number", min: 0, step: "any" }), err = el("p", { class: "err", role: "alert", hidden: true });
-  const sync = () => { a.value = items[c.value] || ""; }; c.addEventListener("change", sync); sync();
+  const items = H().cash.items, a = el("input", { type: "number", min: 0, step: "any" }), err = el("p", { class: "err", role: "alert", hidden: true });
+  const show = (ccy) => { a.value = items[ccy] || ""; }, c = options("Currency", CURRENCIES, "ILS", show); show("ILS");
   openDialog("Cash in your account", el("form", { onsubmit: async (e) => { e.preventDefault(); try { await api("cash", { currency: c.value, amount: +a.value || 0 }); toast("Saved"); await load(); dlg.close(); } catch (x) { err.hidden = false; err.textContent = failText(x); } } },
-    el("div", { class: "form" }, el("label", {}, "Currency", c), el("label", {}, "Amount", a)), err, el("div", { class: "actions" }, el("button", { type: "submit", class: "primary" }, "Save"))));
+    el("div", { class: "form" }, el("div", { class: "field" }, "Currency", c.root), el("label", {}, "Amount", a)), err, el("div", { class: "actions" }, el("button", { type: "submit", class: "primary" }, "Save"))));
 }
 function widgetsDialog() {
-  const box = $("widgets"), groups = [...new Set(Object.values(WIDGETS).map((w) => w.group))]; box.textContent = "";
+  const box = $("widgets"), groups = [...new Set(Object.values(WIDGETS).map((w) => w.group))], was = new Map(); box.textContent = "";     // was: where a widget stood, to put it back
+  const flip = (id, w, on) => {
+    if (!on) { const n = grid.engine.nodes.find((x) => x.id === id); if (n) was.set(id, { x: n.x, y: n.y, w: n.w, h: n.h }); removeWidget(id, true); return; }
+    const [ww, hh] = w.size || w.at.slice(2), node = place({ id, ...(was.get(id) || { w: ww, h: hh, autoPosition: true }) }); draw(id); boardState();
+    if (node) setTimeout(() => node.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
+  };
   box.append(el("div", { class: "dlg-head" }, el("h2", { id: "widgets-title", text: "Add widget" }), el("button", { type: "button", class: "x", "aria-label": "Close", onclick: () => box.close() }, "×")),
-    el("div", { class: "catalog-list" }, groups.map((g) => [el("h3", { text: g }), Object.entries(WIDGETS).filter(([, w]) => w.group === g).map(([id, w]) => {
-      const b = el("button", { type: "button", onclick: () => { const [ww, hh] = w.size || w.at.slice(2), node = place({ id, w: ww, h: hh, autoPosition: true }); draw(id); boardState(); b.disabled = true; b.textContent = "On the board"; toast(`${w.title} added`); if (node) setTimeout(() => node.scrollIntoView({ block: "center", behavior: "smooth" }), 60); } }, "Add");
-      if (bodyOf(id)) { b.disabled = true; b.textContent = "On the board"; }
-      return el("div", { class: "row" }, el("div", {}, w.title, el("small", { text: HELP[id].what })), b); })])));
+    el("p", { class: "hint", text: "Switch a widget on to put it on the board, off to take it away." }),
+    el("div", { class: "catalog-list" }, groups.map((g) => [el("h3", { text: g }), Object.entries(WIDGETS).filter(([, w]) => w.group === g).map(([id, w]) =>
+      el("label", { class: "row" }, el("div", {}, w.title, el("small", { text: HELP[id].what })),
+        el("input", { type: "checkbox", role: "switch", class: "switch squash", "aria-label": w.title + " on the board", checked: !!bodyOf(id), onchange: (e) => flip(id, w, e.target.checked) })))])));
   box.showModal();
 }
 
 // ---- loading ---------------------------------------------------------------------------------------------------------------------
-let firstPicker = null, loading = 0;
+let firstPicker = null, loading = 0, periods = null, totals = null, choosing = 0;
+const showView = () => { if (!choosing) { periods.set(D.range); totals.set(D.ccy); } };      // while a choice is on its way, an older answer must not move the pill back
 async function load() {
   const mine = ++loading; let d; try { d = await api("summary"); } catch (e) { $("status").textContent = failText(e); return; }
   if (mine !== loading) return;                                             // a newer request is on its way
@@ -546,25 +573,30 @@ async function load() {
     $("catalog-note").textContent = D.catalog < 1000 ? "Downloading the list of instruments. You can already look things up by number or ticker." : `${num(D.catalog)} shares and funds in the list.`;
     return;
   }
-  const bar = (box, items, now, key) => { box.textContent = ""; items.forEach(([v, l]) => box.append(el("button", { type: "button", "aria-pressed": String(v === now), onclick: () => setView({ [key]: v }) }, l))); };
-  if (!$("ranges").contains(document.activeElement)) bar($("ranges"), [["1m", "1M"], ["3m", "3M"], ["6m", "6M"], ["ytd", "This year"], ["1y", "1Y"], ["3y", "3Y"], ["all", "All"]], D.range, "range");
-  else [...$("ranges").children].forEach((b, i) => b.setAttribute("aria-pressed", String(["1m", "3m", "6m", "ytd", "1y", "3y", "all"][i] === D.range)));
-  if (!$("ccys").contains(document.activeElement)) bar($("ccys"), [["ILS", "₪ ILS"], ["USD", "$ USD"]], D.ccy, "ccy");
-  else [...$("ccys").children].forEach((b, i) => b.setAttribute("aria-pressed", String(["ILS", "USD"][i] === D.ccy)));
+  if (!favourites) favourites = new Set(D.favourites);
+  if (!periods) {
+    periods = options("Period", [["1m", "1M"], ["3m", "3M"], ["6m", "6M"], ["ytd", "This year"], ["1y", "1Y"], ["3y", "3Y"], ["all", "All"]], D.range, (range) => setView({ range }), $("ranges"));
+    totals = options("Currency of totals", [["ILS", "₪ ILS"], ["USD", "$ USD"]], D.ccy, (ccy) => setView({ ccy }), $("ccys"));
+  }
+  showView();
   if (document.activeElement !== $("bench") || !$("bench").length) { $("bench").textContent = ""; D.benches.forEach((b) => $("bench").append(el("option", { value: b.key, text: b.name }))); }
   $("bench").value = D.bench;
   $("status").textContent = (D.as_of ? "Prices checked " + new Date(D.as_of).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") + (D.refreshing ? " · updating…" : "");
   $("warnings").hidden = !D.warnings.length; $("warnings").textContent = ""; D.warnings.forEach((w) => $("warnings").append(el("p", { dir: "auto", text: w })));
   if (!grid) startBoard(); else drawAll();
 }
-async function setView(v) { $("grid").style.opacity = .6; try { await api("view", v); await load(); } catch (e) { toast(failText(e)); } finally { $("grid").style.opacity = ""; } }
+async function setView(v) { choosing++; $("grid").style.opacity = .6; try { await api("view", v); await load(); } catch (e) { toast(failText(e)); } finally { $("grid").style.opacity = ""; choosing--; showView(); } }
 /** After a change the service fetches company data in the background: look again a few times instead of waiting a minute. */
 function soon(times = 6) { if (times) setTimeout(async () => { await load(); if (D && D.refreshing) soon(times - 1); }, 2500); }
 
 $("bench").addEventListener("change", (e) => setView({ bench: e.target.value }));
-$("add-instrument").addEventListener("click", addDialog); $("add-widget").addEventListener("click", widgetsDialog);
+{
+  const s = Interactions.expandingSearch({ label: "Add instrument", placeholder: "Paper number, ticker or name", width: 300 });
+  picker((inst) => { s.clear(); s.close(true); tradeDialog(inst); }, s); $("add-instrument").replaceWith(s.root); s.root.id = "add-instrument";
+}
+$("add-widget").addEventListener("click", widgetsDialog);
 $("customize").addEventListener("click", () => { setEditing(true); $("done").focus(); }); $("done").addEventListener("click", () => { setEditing(false); $("customize").focus(); });
-$("reset").addEventListener("click", () => { const old = D.layout; clearTimeout(saveTimer); fillBoard(defaultLayout()); setEditing(true); D.layout = null; api("layout", { layout: null }).then(() => toast(old ? "Back to the starter board" : "This is the starter board")).catch((e) => toast(failText(e))); });
+Interactions.holdToConfirm($("reset"), () => { const old = D.layout; clearTimeout(saveTimer); fillBoard(defaultLayout()); setEditing(true); D.layout = null; api("layout", { layout: null }).then(() => toast(old ? "Back to the starter board" : "This is the starter board")).catch((e) => toast(failText(e))); });
 document.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => firstPicker && firstPicker.fillWith(b.dataset.try)));
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
 function setMenu(open) {

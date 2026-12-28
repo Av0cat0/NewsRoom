@@ -28,7 +28,7 @@ If the request is open ("make it nicer"), do step 2 first, then propose at most 
 The script needs no network, uses invented holdings and never touches the live service. It takes about 30 seconds. Run it, do not read it.
 
 ### Where things live
-All in `newsroom/static/`: `portfolio.js` (`WIDGETS`, `COLUMNS`, building blocks), `portfolio.css` (colours and styles), `portfolio.html`, `metric-help.js` (the `?` texts), `index.html` (news page, with its own styles inside). The numbers come from `summary()` in `newsroom/portfolio/service.py`.
+All in `newsroom/static/`: `portfolio.js` (`WIDGETS`, `COLUMNS`, building blocks), `portfolio.css` (colours and styles), `portfolio.html`, `metric-help.js` (the `?` texts), `interactions.js` and `.css` (how controls feel, both pages), `index.html` (news page, with its own styles inside). The numbers come from `summary()` in `newsroom/portfolio/service.py`.
 
 ### 3. Choose the form
 | The owner asks | Form | Building block |
@@ -47,7 +47,7 @@ No pies or donuts ("By holding" is the owner's one exception), gauges, 3D, or tw
 - Colours, spacing, wording, dialogs, phone view, or anything on the news page: read [references/design-system.md](references/design-system.md).
 
 ### House interactions
-The owner chose how these controls feel. Use the code in `assets/`; the details are in [references/interactions.md](references/interactions.md).
+The owner chose how these controls feel. Use the code in `newsroom/static/interactions.js`; the details are in [references/interactions.md](references/interactions.md).
 
 | Control | What it does |
 |---|---|
@@ -86,6 +86,7 @@ After changing their code: `python ${CLAUDE_SKILL_DIR}/scripts/check_interaction
 | `no explanation in metric-help.js` | Every widget and column needs an entry in `HELP` with the same id |
 | `overlap on the starter board` | Two `at` places collide. `at` is `[x, y, width, height]` in 12 columns |
 | `preparing the board failed` | The app's API changed, not the design. Update `start_server` in the script |
+| `toggle without squash`, `option list without ...`, `confirm button without hold` | A control doesn't follow [references/interactions.md](references/interactions.md) |
 | `asks another site for` | Something loads from the internet. Put a local copy in `static/vendor/` or drop it |
 
 When the owner corrects a design, add the lesson to the matching reference file in the same pull request, so it isn't repeated.

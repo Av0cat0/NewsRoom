@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NewsRoom interactions</title>
-<link rel="stylesheet" href="../../../../newsroom/static/portfolio.css"><link rel="stylesheet" href="interactions.css">
+<link rel="stylesheet" href="../../../../newsroom/static/portfolio.css"><link rel="stylesheet" href="../../../../newsroom/static/interactions.css">
 <style>main { max-width: 900px; margin: 0 auto; padding: 20px; display: grid; gap: 14px; } section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; } h2 { font-size: 15px; margin: 0; } section p { color: var(--muted); margin: 2px 0 12px; } .bar { padding: 0; } .bar label { display: inline-flex; gap: 8px; align-items: center; }</style></head>
 <body><main><h1>NewsRoom interactions</h1>
 <section><h2>1. Toggle squash</h2><p>Press each one, or use Space.</p><div class="bar"><label><input type="checkbox" class="switch squash" id="sw"> Show filtered-out items</label><label><input type="checkbox" class="squash" id="cb"> Has a company</label></div></section>
@@ -8,7 +8,7 @@
 <section><h2>3. Pill glide</h2><p>Choose another period.</p><div class="bar"><div class="seg" role="group" aria-label="Period" id="ranges"></div></div></section>
 <section><h2>4. Expanding search</h2><p>The button grows where it stands. Esc closes it.</p><div class="bar" id="row"><span class="grow"></span></div><div class="bar" id="full" style="margin-top:12px"><button type="button">All sectors</button><button type="button">All events</button><button type="button">All sources</button><button type="button">Last 48 hours</button><button type="button">Any advice</button><button type="button">Has a company</button><button type="button">Reset</button></div></section>
 <section><h2>5. Liquid heart</h2><p>Press to fill, press again to empty.</p><div class="bar" id="hearts"></div></section>
-</main><script src="interactions.js"></script><script>
+</main><script src="../../../../newsroom/static/interactions.js"></script><script>
 let confirmed = 0;
 const $ = (id) => document.getElementById(id), names = ["1M", "3M", "6M", "This year", "1Y", "3Y", "All"];
 Interactions.holdToConfirm($("del"), () => { confirmed++; $("done").textContent = "Deleted (" + confirmed + ")"; });

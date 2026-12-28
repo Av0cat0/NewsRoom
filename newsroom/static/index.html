@@ -7,12 +7,12 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E%F0%9F%93%B0%3C/text%3E%3C/svg%3E">
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2230; --muted: #667085; --line: #e3e6ec; --accent: #2457d6;
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2230; --muted: #667085; --line: #e3e6ec; --accent: #2457d6; --on-accent: #ffffff;
     --new: #fff6d6; --good: #0d7a45; --good-bg: #e2f5ea; --bad: #b42318; --bad-bg: #fde8e6;
     --neutral: #55607a; --neutral-bg: #eceff5; --chip: #eef1f7; --star: #c98a00;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #12151c; --panel: #1a1f29; --ink: #e8ebf2; --muted: #9aa4b8; --line: #2a3140; --accent: #7aa2ff;
+    :root { --bg: #12151c; --panel: #1a1f29; --ink: #e8ebf2; --muted: #9aa4b8; --line: #2a3140; --accent: #7aa2ff; --on-accent: #10131a;
       --new: #3a3417; --good: #5fd39a; --good-bg: #17382a; --bad: #ff8a80; --bad-bg: #40201d;
       --neutral: #aab4cb; --neutral-bg: #262d3b; --chip: #242b39; --star: #f2c14e; }
   }
@@ -43,10 +43,8 @@
   @media (prefers-reduced-motion: reduce) { .menu, .menu.open { transition: none; } }
   #status { color: var(--muted); font-size: 13px; }
   #status b { color: var(--ink); font-weight: 600; }
-  .tabs { display: flex; gap: 4px; padding: 10px 20px 0; align-items: flex-end; }
-  .tab { border: 1px solid var(--line); border-bottom: none; background: transparent; color: var(--muted); cursor: pointer;
-    padding: 7px 14px; border-radius: 8px 8px 0 0; font: inherit; }
-  .tab[aria-selected="true"] { background: var(--panel); color: var(--ink); font-weight: 600; }
+  .tabs { display: flex; padding: 10px 20px; align-items: center; }
+  .tabs .seg button { padding: 6px 14px; }
   .jump { display: none; margin-left: auto; padding: 7px 4px; color: var(--accent); text-decoration: none; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: start; border-top: 1px solid var(--line); background: var(--panel); }
   main { padding: 14px 20px 40px; min-height: 70vh; min-width: 0; border-right: 1px solid var(--line); }
@@ -119,6 +117,7 @@
   #toast.on { opacity: .92; }
   @media (max-width: 700px) { header, .tabs, main { padding-left: 12px; padding-right: 12px; } }
 </style>
+<link rel="stylesheet" href="/static/interactions.css">
 </head>
 <body>
 <div class="scrim" id="scrim" hidden></div>
@@ -136,9 +135,11 @@
   <h1>NewsRoom</h1>
   <div id="status">Loading…</div>
 </header>
-<div class="tabs" role="tablist">
-  <button class="tab" role="tab" id="tab-news" aria-selected="true">News <span id="n-news"></span></button>
-  <button class="tab" role="tab" id="tab-archive" aria-selected="false">Archive <span id="n-archive"></span></button>
+<div class="tabs">
+  <div class="seg" role="tablist" aria-label="News or archive" id="tabs">
+    <button type="button" role="tab" id="tab-news" aria-selected="true">News <span id="n-news"></span></button>
+    <button type="button" role="tab" id="tab-archive" aria-selected="false">Archive <span id="n-archive"></span></button>
+  </div>
   <a class="jump" href="#side">★ Highlighted <span id="n-hl-jump"></span></a>
 </div>
 <div class="layout">
@@ -156,8 +157,8 @@
     </select>
     <select id="f-advice" aria-label="Advice"><option value="">Any advice</option><option value="buy">Buy</option>
       <option value="avoid,sell">Avoid / sell</option><option value="watch,hold">Watch / hold</option></select>
-    <label><input type="checkbox" id="f-linked"> Has a company</label>
-    <label id="noise-label"><input type="checkbox" id="f-noise"> Show filtered-out items</label>
+    <label><input type="checkbox" role="switch" class="switch squash" id="f-linked"> Has a company</label>
+    <label id="noise-label"><input type="checkbox" role="switch" class="switch squash" id="f-noise"> Show filtered-out items</label>
     <button id="f-reset" type="button">Reset</button>
     <span id="count"></span>
   </div>
@@ -180,6 +181,7 @@
 </div>
 <div id="toast" role="status"></div>
 
+<script src="/static/interactions.js"></script>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -366,7 +368,7 @@ async function onSummary(r) {
 
 function starCell(r, on) {
   const label = on ? "Remove highlight" : "Highlight this news";
-  return el("td", { class: "tick" }, el("button", { type: "button", class: "star" + (on ? " on" : ""), "data-key": "hl:" + r.uid,
+  return el("td", { class: "tick" }, el("button", { type: "button", class: "star squash" + (on ? " on" : ""), "data-key": "hl:" + r.uid,
     "aria-pressed": String(on), "aria-label": label, title: on ? label : "Highlight: moves to the side grid and is kept past the automatic archive",
     onclick: () => setHighlight(r.uid, !on) }, on ? "★" : "☆"));
 }
@@ -383,7 +385,7 @@ function titleCell(kind, r, isNew) {
 function rowCells(kind, r, isNew) {
   if (kind === "side") return [starCell(r, true), titleCell(kind, r, false), el("td", {}, r.score == null ? "-" : r.score)];
   return [starCell(r, false),
-    el("td", {}, el("input", { type: "checkbox", class: "arch", "data-key": "arch:" + r.uid, checked: kind === "archive",
+    el("td", {}, el("input", { type: "checkbox", class: "arch squash", "data-key": "arch:" + r.uid, checked: kind === "archive",
       "aria-label": kind === "news" ? "Archive this news" : "Restore this news", onchange: (e) => toggleArchive(r.uid, e.target) })),
     el("td", { class: "time", title: new Date(when(r)).toLocaleString() }, ago(when(r))),
     titleCell(kind, r, isNew),
@@ -473,6 +475,7 @@ function setTab(t) {
   $("tab-news").setAttribute("aria-selected", t === "news"); $("tab-archive").setAttribute("aria-selected", t === "archive");
   render();
 }
+Interactions.glide($("tabs"));
 $("tab-news").addEventListener("click", () => setTab("news"));
 $("tab-archive").addEventListener("click", () => setTab("archive"));
 

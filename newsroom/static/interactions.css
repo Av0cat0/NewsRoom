@@ -1,6 +1,6 @@
 /* The five house interactions. Uses the colour variables of the page (portfolio.css). Behaviour: interactions.js. */
-:root { --heart: #d6336c; --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 8' preserveAspectRatio='none'%3E%3Cpath d='M0 4Q10 -3 20 4T40 4V8H0Z'/%3E%3C/svg%3E"); }
-@media (prefers-color-scheme: dark) { :root { --heart: #ff7aa8; } }
+:root { --heart: #dc2438; --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 8' preserveAspectRatio='none'%3E%3Cpath d='M0 4Q10 -3 20 4T40 4V8H0Z'/%3E%3C/svg%3E"); }
+@media (prefers-color-scheme: dark) { :root { --heart: #ff5c70; } }
 
 /* 1. toggle squash: flat while pressed; interactions.js adds the bounce back */
 .squash { transition: transform .09s ease-out; }
@@ -25,8 +25,10 @@ button.hold { position: relative; isolation: isolate; overflow: hidden; border: 
 /* 3. pill glide: one pill moves between the options */
 .glide { position: relative; isolation: isolate; }
 .glide > .pill { position: absolute; z-index: -1; left: 0; top: 0; border-radius: 6px; background: var(--accent); pointer-events: none; }
-.seg.glide button[aria-pressed="true"] { background: transparent; color: var(--on-accent); }
-.seg.glide button { transition: color .2s; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; border-radius: 0; padding: 6px 10px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; transition: color .2s; }
+.seg button:focus-visible { outline-offset: -2px; }
+.seg.glide button[aria-pressed="true"], .seg.glide button[aria-selected="true"] { background: transparent; color: var(--on-accent); font-weight: 600; }
 
 /* 4. expanding search: the button itself grows into the box */
 .xsearch { position: relative; flex: none; width: 34px; height: 34px; }
@@ -44,9 +46,13 @@ button.hold { position: relative; isolation: isolate; overflow: hidden; border: 
 .xsearch .shell input:focus { outline: none; }                       /* the shell's coloured border shows the focus */
 .xsearch.open .shell input { opacity: 1; visibility: visible; transition: opacity .16s .06s; }
 
+.xsearch .drop { position: absolute; top: calc(100% + 4px); left: var(--drop, 0); width: min(440px, calc(100vw - 24px)); z-index: 6; }        /* suggestions and messages */
+.xsearch.from-right .drop { left: auto; right: var(--drop, 0); }
+.xsearch:not(.open) .drop { display: none; }
+
 /* 5. liquid heart */
-button.heart { width: 36px; height: 36px; padding: 6px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }      /* "button" outweighs .bar button */
-button.heart:hover, button.heart[aria-pressed="true"] { color: var(--heart); }
+button.heart { width: 36px; height: 36px; padding: 6px; border: 0; border-radius: 8px; background: none; color: var(--heart); cursor: pointer; }      /* "button" outweighs .bar button */
+button.heart:disabled { opacity: 1; cursor: default; }                /* shown as a mark, not as something to press */
 .heart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .heart .line { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
 .heart .level { fill: var(--heart); transform: translateY(24px); }
@@ -56,8 +62,8 @@ button.heart:hover, button.heart[aria-pressed="true"] { color: var(--heart); }
 
 /* less motion: the state and the progress stay visible, the movement goes */
 @media (prefers-reduced-motion: reduce) {
-  .squash, .squash:active:not(:disabled), .xsearch.in-row, .xsearch .shell, .xsearch .shell input, .xsearch.open .shell input, .switch::after, .seg.glide button { transition: none; transform: none; }
+  .squash, .squash:active:not(:disabled), .xsearch.in-row, .xsearch .shell, .xsearch .shell input, .xsearch.open .shell input, .switch::after, .seg button { transition: none; transform: none; }
   .switch:checked::after { transform: translateX(16px); }
   .hold.holding .liquid::before, .heart.moving .wave { animation: none; }
 }
-@media (forced-colors: active) { .seg.glide button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
+@media (forced-colors: active) { .seg.glide button[aria-pressed="true"], .seg.glide button[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
