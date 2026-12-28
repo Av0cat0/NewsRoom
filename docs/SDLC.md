@@ -35,7 +35,7 @@ The rest is a rule, not a lock: an agent uses the owner's GitHub login, so GitHu
 |---|---|---|
 | 1 | Foundation: checks on every pull request, pinned packages, `CLAUDE.md`, protected `main` | Built 2026-12-27 |
 | 2 | Live service in its own folder, with `deploy.ps1` and automatic return to the previous version | Built 2026-12-27 |
-| 3 | Evals: 280 real headlines with the right companies, scored on every pull request. Fault injection: every news and price source fails in 12 ways in the tests, and the gate is tested by breaking matching rules on purpose | Built 2026-12-27; the owner still has to check the answers |
+| 3 | Evals: 280 real headlines with the right companies, scored on every pull request. Fault injection: every news and price source fails in 12 ways in the tests, and the gate is tested by breaking matching rules on purpose | Built 2026-12-27; the owner decided the unclear answers 2026-12-28 |
 | 3b | Improve the matching itself, using the score: it misses more companies than it links wrongly | Proposed, next |
 | 3c | The same kind of set for the buy / sell / watch advice | Proposed |
 | 4 | Agent review on every pull request through GitHub (`/install-github-app`) | Proposed |
@@ -51,6 +51,12 @@ a hand-checked sample measures how often the result is right. Every wrong link f
 `|`; empty means none). The pull request check scores the new code and `main` on the same headlines and blocks the merge if fewer are right.
 The set favours hard cases on purpose, so its score is lower than what you see in the app. An agent must not change an answer
 to make its own change pass: a corrected answer is the owner's decision and goes in the pull request description.
+
+How the owner decided the unclear cases (2026-12-28):
+- The company counts when it hosts the event in the story, or is named as someone's former employer.
+- A building named after a company is not the company, when the story is about a tenant or the place ("עזריאלי שרונה").
+- A person from the company's family or management is not the company (Ofra Strauss, Idi Tzim).
+- Delek Israel is not Delek Group. The stock exchange counts as a listed company when the story is about the exchange.
 
 **Fault injection.** `tests/test_faults.py` makes each outside source time out, refuse, block us, or send nothing, a web page, half an answer
 or the wrong shape. The app must keep the last good data, say so, and carry on with the other sources. A new source is added there too.
