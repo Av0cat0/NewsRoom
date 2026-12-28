@@ -5,7 +5,7 @@ description: Designs and restyles the NewsRoom web pages, above all the portfoli
 
 # Designing the NewsRoom dashboard
 
-The board is for one private investor who wants to understand their money at a glance, not for a trader. Every choice serves that: plain words, few colours, honest charts, nothing that moves by itself.
+The board is for one private investor who wants to understand their money at a glance, not for a trader. Every choice serves that: plain words, few colours, honest charts, nothing that moves without a reason.
 
 **Never call a design change finished before step 5 passes and you have looked at the pictures yourself.** The script finds what is broken; only looking finds what is ugly or confusing.
 
@@ -43,11 +43,11 @@ All in `newsroom/static/`: `portfolio.js` (`WIDGETS`, `COLUMNS`, building blocks
 No pies or donuts ("By holding" is the owner's one exception), gauges, 3D, or two scales in one chart.
 - Any new chart or colour: load the `dataviz` skill as well. It has the method and the palette check; this skill has the project's values and wins where they differ.
 - Adding or changing a widget, column or `?` text: read [references/widgets.md](references/widgets.md).
-- Any toggle, confirm or delete button, option list, search or heart button: read [references/interactions.md](references/interactions.md) and use its ready code.
+- Any toggle, confirm or delete button, option list, search or heart button, and any amount of money: read [references/interactions.md](references/interactions.md) and use its ready code.
 - Colours, spacing, wording, dialogs, phone view, or anything on the news page: read [references/design-system.md](references/design-system.md).
 
 ### House interactions
-The owner chose how these controls feel. Use the code in `newsroom/static/interactions.js`; the details are in [references/interactions.md](references/interactions.md).
+The owner chose how these feel. Use the code in `newsroom/static/interactions.js`; the details are in [references/interactions.md](references/interactions.md).
 
 | Control | What it does |
 |---|---|
@@ -56,6 +56,7 @@ The owner chose how these controls feel. Use the code in `newsroom/static/intera
 | Option list (periods, currency, tabs) | One pill glides to the new choice |
 | Search | The button itself grows into the text box, in place |
 | Heart button, when asked for | Fills with liquid when pressed |
+| Amount of money | Number pop-in: when the amount changes, its new digits pop in, in place |
 
 After changing their code: `python ${CLAUDE_SKILL_DIR}/scripts/check_interactions.py`
 
@@ -76,6 +77,8 @@ After changing their code: `python ${CLAUDE_SKILL_DIR}/scripts/check_interaction
 **"This title is cut off on my phone"**: a defect. Reproduce it with the script, fix it, and look at the other widgets in the phone picture too.
 
 **"Let me remove a holding"**: a confirm button, so `holdToConfirm` with "Hold to delete", in the holding's dialog.
+
+**"Show my gain for the chosen period"**: an amount that changes with the period, so `big` for the form and `popNumber` for the change. The percentage beside it just changes.
 
 ## Troubleshooting
 | The script says | Cause and fix |

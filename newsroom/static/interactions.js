@@ -1,5 +1,5 @@
 "use strict";
-/* The five house interactions. Styles: interactions.css. No library; works with mouse, touch and keyboard. */
+/* The six house interactions. Styles: interactions.css. No library; works with mouse, touch and keyboard. */
 const Interactions = (() => {
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const NS = "http://www.w3.org/2000/svg";
@@ -149,5 +149,27 @@ const Interactions = (() => {
     button.setAttribute("aria-pressed", String(pressed));
     return { button, set };
   }
-  return { holdToConfirm, glide, expandingSearch, heartButton };
+
+  /** 6. Number pop-in, for amounts of money. Shows text in the element; if the amount differs from the last one shown under
+      this key, the characters that changed pop in, in place. The key outlives the element, so a redrawn widget still knows
+      what it showed. The first showing and an unchanged amount do not move. The text is right at once, not after the movement. */
+  const amounts = new Map();
+  function popNumber(element, text, key) {
+    text = String(text); const old = amounts.get(key); amounts.set(key, text);
+    element.classList.add("amount");
+    if (old === text && element.textContent === text) return element;                    // also leaves a running pop-in alone
+    element.textContent = text;
+    if (old === undefined || old === text || calm()) return element;
+    const chars = [...text], before = [...old], shift = before.length - chars.length;    // compared from the right: units with units
+    const spans = chars.map((c) => { const s = document.createElement("span"); s.textContent = c; return s; });
+    const changed = spans.filter((s, i) => /\S/.test(chars[i]) && chars[i] !== before[i + shift]);
+    if (!changed.length) return element;
+    element.replaceChildren(...spans); element.classList.add("popping");
+    const step = Math.min(35, 240 / changed.length);
+    const moves = changed.map((s, i) => s.animate([{ transform: "translateY(.45em) scale(.9)", opacity: 0, filter: "blur(2px)" }, { transform: "translateY(-.06em) scale(1.03)", opacity: 1, filter: "blur(0)", offset: .7 }, { transform: "none", opacity: 1, filter: "none" }],
+      { duration: 340, delay: i * step, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" }));
+    Promise.all(moves.map((m) => m.finished)).then(() => { if (spans[0].parentNode === element) { element.textContent = text; element.classList.remove("popping"); } }, () => {});
+    return element;
+  }
+  return { holdToConfirm, glide, expandingSearch, heartButton, popNumber };
 })();
