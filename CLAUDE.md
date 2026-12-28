@@ -24,5 +24,5 @@ README.md describes what everything does; this file is only what is easy to get 
 ## Traps
 - Yahoo gives Tel Aviv prices and dividends in agorot (`ILA`): divide by 100. Indexes are already in points.
 - Hebrew names are often ordinary words ("טבע" is also nature, "מטבע" is a coin). After changing matching in `newsroom/universe.py`,
-  compare old and new links on a copy of the real database: the tests passed while 45 of 56 Teva links were wrong.
+  run `python evals/score.py`: the tests once passed while 45 of 56 Teva links were wrong. Never edit an expected answer to make a change pass.
 - New widgets need an entry in `WIDGETS` (`portfolio.js`) and an explanation in `metric-help.js`.

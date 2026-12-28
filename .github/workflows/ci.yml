@@ -24,6 +24,23 @@ jobs:
       - run: python -m pip install --require-hashes -r requirements-dev.lock
       - run: python -m pytest -q
 
+  evals:
+    # Scores company matching on evals/headlines.csv with this change and with main, and fails if this change gets fewer
+    # headlines right. Both are scored on this change's headlines, so there is no stored target to lower.
+    name: evals
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {ref: "${{ github.event.pull_request.base.sha }}", path: before, persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.13", cache: pip, cache-dependency-path: requirements-dev.lock}
+      - run: python -m pip install --require-hashes -r requirements-dev.lock
+      - run: python evals/score.py --against before
+
   lint:
     name: lint
     runs-on: ubuntu-latest

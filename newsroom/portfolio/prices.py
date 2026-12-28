@@ -10,6 +10,7 @@ import json
 import logging
 import re
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -59,6 +60,16 @@ def _get(client: httpx.Client, url: str, **kw) -> httpx.Response:
         raise SourceError(f"{httpx.URL(url).host}: {type(e).__name__}") from e
 
 
+@contextmanager
+def _reading(source: str):
+    """A source that answers with a web page, half an answer or another shape has failed, like one that does not answer:
+    callers then keep the last good data or try the next source."""
+    try:
+        yield
+    except (ValueError, AttributeError, KeyError, IndexError, TypeError) as e:
+        raise SourceError(f"{source} sent something unreadable ({type(e).__name__})") from e
+
+
 @lru_cache(maxsize=1)
 def make_client() -> httpx.Client:
     """One client for every source: it is thread-safe, reuses connections, and loading certificates is slow."""
@@ -92,7 +103,8 @@ class Yahoo:
             return None
         if r.status_code != 200:
             raise SourceError(f"Yahoo answered {r.status_code}")
-        return self.parse_chart(r.json(), full, adjusted)
+        with _reading("Yahoo"):
+            return self.parse_chart(r.json(), full, adjusted)
 
     @classmethod
     def parse_chart(cls, data: dict, full: bool, adjusted: bool = False) -> Quote | None:
@@ -131,7 +143,8 @@ class Yahoo:
         r = _get(self.client, self.SEARCH, params={"q": text, "quotesCount": 6, "newsCount": 0})
         if r.status_code != 200:
             raise SourceError(f"Yahoo search answered {r.status_code}")
-        return [q for q in r.json().get("quotes") or [] if q.get("symbol")]
+        with _reading("Yahoo search"):
+            return [q for q in r.json().get("quotes") or [] if q.get("symbol")]
 
     # The company-data and screener endpoints want a cookie and a matching "crumb".
     def _with_crumb(self, send) -> httpx.Response:
@@ -156,7 +169,8 @@ class Yahoo:
             return {}
         if r.status_code != 200:
             raise SourceError(f"Yahoo company data answered {r.status_code}")
-        return self.parse_info(r.json())
+        with _reading("Yahoo company data"):
+            return self.parse_info(r.json())
 
     @staticmethod
     def parse_info(data: dict) -> dict:
@@ -206,8 +220,9 @@ class Yahoo:
         r = self._with_crumb(send)
         if r.status_code != 200:
             raise SourceError(f"Yahoo screener answered {r.status_code}")
-        res = ((r.json().get("finance") or {}).get("result") or [{}])[0]
-        return res.get("total") or 0, res.get("quotes") or []
+        with _reading("Yahoo screener"):
+            res = ((r.json().get("finance") or {}).get("result") or [{}])[0]
+            return res.get("total") or 0, res.get("quotes") or []
 
 
 SECTORS = {"realestate": "Real Estate", "consumer_cyclical": "Consumer Cyclical", "basic_materials": "Basic Materials",

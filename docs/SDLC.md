@@ -8,8 +8,9 @@ This file is the process and its roadmap. Rules and traps for daily work are in 
 2. **Branch.** Start from an up-to-date `main`: `git switch main`, `git pull`, `git switch -c short-name`. One topic per branch.
 3. **Build.** Tests come with the change. A bug fix starts with a test that fails.
 4. **Verify.** `python -m pytest -q` and `python -m ruff check .`. For a visible change, also look at it in a browser, on another port
-   with a temporary database. For a change to matching, scoring or advice, compare results before and after on a copy of the real data.
-5. **Pull request.** Say what changed, how it was checked and what was not checked. `tests`, `lint` and `secrets` must pass.
+   with a temporary database. For a change to company
+   matching, run `python evals/score.py` before and after. For scoring or advice, compare on a copy of the real data.
+5. **Pull request.** Say what changed, how it was checked and what was not checked. `tests`, `evals`, `lint` and `secrets` must pass.
 6. **Review.** A fresh agent session, without the history of the one that wrote the code, looks for bugs and security problems.
    In Claude Code: `/code-review`.
 7. **Merge.** The owner merges, or tells the agent to merge a named pull request. Approval for one is not approval for the next.
@@ -17,7 +18,7 @@ This file is the process and its roadmap. Rules and traps for daily work are in 
 8. **Deploy.** After the merge, when the owner asks: `git switch main`, `git pull`, then
    `powershell -ExecutionPolicy Bypass -File .\deploy.ps1`. Check that the news and portfolio pages open.
    To go back: `deploy.ps1 -Ref <earlier commit>`.
-9. **Learn.** A mistake that got through becomes a test. If it could catch someone again, add a line under *Traps* in `CLAUDE.md`.
+9. **Learn.** A wrong company link becomes a line in `evals/headlines.csv`; any other mistake becomes a test. If it could catch someone again, add a line under *Traps* in `CLAUDE.md`.
 
 ## What needs the owner's word
 | An agent may do by itself | Only when the owner asks |
@@ -34,14 +35,32 @@ The rest is a rule, not a lock: an agent uses the owner's GitHub login, so GitHu
 |---|---|---|
 | 1 | Foundation: checks on every pull request, pinned packages, `CLAUDE.md`, protected `main` | Built 2026-12-27 |
 | 2 | Live service in its own folder, with `deploy.ps1` and automatic return to the previous version | Built 2026-12-27 |
-| 3 | Evals: about 200 real headlines with hand-checked companies, scored on every change to matching or advice | Proposed, next |
+| 3 | Evals: 280 real headlines with the right companies, scored on every pull request. Fault injection: every news and price source fails in 12 ways in the tests, and the gate is tested by breaking matching rules on purpose | Built 2026-12-27; the owner decided the unclear answers 2026-12-28 |
+| 3b | Improve the matching itself, using the score: it misses more companies than it links wrongly | Proposed, next |
+| 3c | The same kind of set for the buy / sell / watch advice | Proposed |
 | 4 | Agent review on every pull request through GitHub (`/install-github-app`) | Proposed |
 | 5 | A daily check of the news and price sources that opens an issue when one breaks | Proposed |
 
 *Proposed* means the owner has not approved it yet. Update this table in the pull request that completes a step.
 
-**Why step 3 is next:** 45 of the 56 stories linked to Teva were wrong while every test passed. Tests check the cases someone thought of;
+**Why evals:** 45 of the 56 stories linked to Teva were wrong while every test passed. Tests check the cases someone thought of;
 a hand-checked sample measures how often the result is right. Every wrong link found later joins the sample.
+
+## The two extra checks
+**Eval gate.** `evals/headlines.csv` holds headlines and the companies each one is really about (ids from `data/universe.csv`, separated by
+`|`; empty means none). The pull request check scores the new code and `main` on the same headlines and blocks the merge if fewer are right.
+The set favours hard cases on purpose, so its score is lower than what you see in the app. An agent must not change an answer
+to make its own change pass: a corrected answer is the owner's decision and goes in the pull request description.
+
+How the owner decided the unclear cases (2026-12-28):
+- The company counts when it hosts the event in the story, or is named as someone's former employer.
+- A building named after a company is not the company, when the story is about a tenant or the place ("עזריאלי שרונה").
+- A person from the company's family or management is not the company (Ofra Strauss, Idi Tzim).
+- Delek Israel is not Delek Group. The stock exchange counts as a listed company when the story is about the exchange.
+
+**Fault injection.** `tests/test_faults.py` makes each outside source time out, refuse, block us, or send nothing, a web page, half an answer
+or the wrong shape. The app must keep the last good data, say so, and carry on with the other sources. A new source is added there too.
+Never inject faults into the live service. `tests/test_evals.py` breaks matching rules on purpose and checks that the gate notices.
 
 **Before steps 4 and 5:** the repository is public, so anyone can write an issue or a pull request that an agent would read. Only the
 owner may trigger an agent, workflows get the fewest permissions that work, code from forks never runs with secrets, and agents on GitHub
