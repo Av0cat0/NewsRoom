@@ -7,6 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E%F0%9F%93%88%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/vendor/gridstack.min.css">
 <link rel="stylesheet" href="/static/portfolio.css">
+<link rel="stylesheet" href="/static/interactions.css">
 </head>
 <body>
 <div class="scrim" id="scrim" hidden></div>
@@ -41,14 +42,14 @@
     <label>Compare with <select id="bench"></select></label>
     <div class="seg" role="group" aria-label="Currency of totals" id="ccys"></div>
     <span class="grow"></span>
-    <button type="button" class="primary" id="add-instrument">+ Add instrument</button>
-    <button type="button" id="customize" aria-pressed="false">Customize</button>
+    <div id="add-instrument"></div>
+    <button type="button" id="customize">Customize</button>
   </div>
   <div class="bar edit" id="editbar" hidden>
     <span>Drag a widget by its title, or resize it from its edges. Keyboard: focus a title, then arrows move it and Shift+arrows resize it.</span>
     <span class="grow"></span>
     <button type="button" id="add-widget">+ Add widget</button>
-    <button type="button" id="reset">Reset layout</button>
+    <button type="button" id="reset">Hold to reset layout</button>
     <button type="button" class="primary" id="done">Done</button>
   </div>
   <div id="warnings" class="warnings" hidden></div>
@@ -66,6 +67,7 @@
 <script src="/static/vendor/gridstack-all.js"></script>
 <script src="/static/vendor/echarts.min.js"></script>
 <script src="/static/metric-help.js"></script>
+<script src="/static/interactions.js"></script>
 <script src="/static/portfolio.js"></script>
 </body>
 </html>

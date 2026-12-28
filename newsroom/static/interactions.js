@@ -84,21 +84,25 @@ const Interactions = (() => {
     const root = document.createElement("div"), shell = document.createElement("div"), button = document.createElement("button"), input = document.createElement("input");
     root.className = "xsearch"; root.setAttribute("role", "search"); shell.className = "shell"; button.type = "button"; input.type = "search"; input.placeholder = placeholder;
     button.setAttribute("aria-label", label); button.setAttribute("aria-expanded", "false"); input.setAttribute("aria-label", label);
+    button.title = label;
     button.append(svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" }, svg("circle", { cx: 7, cy: 7, r: 4.5 }), svg("path", { d: "M10.5 10.5 14 14" })));
     shell.append(button, input); root.append(shell);
     const isOpen = () => root.classList.contains("open");
     function freeInRow() {
       const row = root.parentElement, box = getComputedStyle(row); if (!box.display.includes("flex")) return 0;
       const mine = [...row.children].filter((c) => c.offsetWidth && Math.abs(c.getBoundingClientRect().top + c.offsetHeight / 2 - root.getBoundingClientRect().top - 17) < 17);
-      const used = mine.reduce((sum, c) => sum + (parseFloat(getComputedStyle(c).flexGrow) > 0 && !c.textContent ? 0 : c.offsetWidth), 0);
-      return row.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight) - used - (mine.length - 1) * (parseFloat(box.columnGap) || 0);
+      const used = mine.reduce((sum, c) => sum + (parseFloat(getComputedStyle(c).flexGrow) > 0 && !c.textContent ? 0 : c.getBoundingClientRect().width), 0);          // exact: rounded widths add up to a pixel too many, and the row wraps
+      return row.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight) - used - (mine.length - 1) * (parseFloat(box.columnGap) || 0) - 1;
     }
     function open() {
       if (isOpen()) { input.focus(); return; }
       const free = freeInRow(), at = root.getBoundingClientRect(), wide = document.documentElement.clientWidth, inRow = free >= 160;
-      const right = wide - at.left - 12, left = at.right - 12, fromRight = !inRow && right < width && left > right;
-      const size = Math.round(Math.min(width, inRow ? free + 34 : Math.max(left, right)));
+      const right = wide - at.left - 12, left = at.right - 12, before = (e) => e && ((parseFloat(getComputedStyle(e).flexGrow) > 0 && !e.textContent) || before(e.previousElementSibling));
+      const fromRight = inRow ? !!before(root.previousElementSibling) : right < width && left > right;      // the magnifier must not move: free space before it means growing to the left
+      const size = Math.floor(Math.min(width, inRow ? free + 34 : Math.max(left, right)));
       root.classList.toggle("in-row", inRow); root.classList.toggle("from-right", fromRight);
+      const list = Math.min(440, wide - 24), edge = Math.max(12, Math.min(fromRight ? at.right - list : at.left, wide - 12 - list));      // suggestions stay on the screen
+      root.style.setProperty("--drop", (fromRight ? at.right - list - edge : edge - at.left) + "px");
       shell.getBoundingClientRect();                                                       // start the growth from the button's own size
       root.classList.add("open"); shell.style.width = size + "px"; if (inRow) root.style.width = size + "px";
       button.setAttribute("aria-expanded", "true"); input.focus();
@@ -107,6 +111,7 @@ const Interactions = (() => {
       root.classList.remove("open"); shell.style.width = root.style.width = ""; button.setAttribute("aria-expanded", "false"); mark();
       if (back) button.focus();
     }
+    function clear() { if (input.value) { input.value = ""; input.dispatchEvent(new Event("input", { bubbles: true })); } }
     /** Closed with a search still on: the icon is coloured and says so, so a filter is never hidden. */
     function mark() { const text = input.value.trim(); root.classList.toggle("has-text", !!text); button.setAttribute("aria-label", text ? `${label}: ${text}` : label); }
     button.addEventListener("mousedown", (e) => { if (isOpen()) e.preventDefault(); });
@@ -115,11 +120,10 @@ const Interactions = (() => {
     input.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault(); e.stopPropagation();
-      if (input.value) { input.value = ""; input.dispatchEvent(new Event("input", { bubbles: true })); }
-      close(true);
+      clear(); close(true);
     });
     root.addEventListener("focusout", (e) => { if (isOpen() && !root.contains(e.relatedTarget) && !(input.value.trim() && root.classList.contains("in-row"))) close(false); });
-    return { root, input, open, close };
+    return { root, input, open, close, clear };
   }
 
   /** 5. Liquid heart. onToggle(on) may return a promise; if it fails the heart goes back to what it was. */

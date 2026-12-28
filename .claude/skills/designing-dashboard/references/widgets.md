@@ -64,4 +64,4 @@ It must also be usable at half its width: long text ends with `…`, tables scro
 No advice to buy or sell. Say so when a figure is rough, late or partly missing.
 
 ## Removing or renaming
-Ids are stored in the owner's saved layout. Changing the title is safe; changing the id makes the widget vanish from their board, so ask first. When a widget goes, its `HELP` entry goes too. If the number of widgets changes, update it in `README.md` (*The portfolio board*).
+Ids are stored in the owner's saved layout and favourites. Changing the title is safe; changing the id makes the widget vanish from their board and lose its heart, so ask first. When a widget goes, its `HELP` entry goes too. If the number of widgets changes, update it in `README.md` (*The portfolio board*).

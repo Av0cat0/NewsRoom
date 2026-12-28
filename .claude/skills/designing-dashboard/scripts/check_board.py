@@ -51,6 +51,16 @@ DRAWN = """() => [...document.querySelectorAll('.grid-stack-item')].flatMap((n) 
   const h = n.querySelector('h3'); if (h.scrollWidth > h.clientWidth + 1) out.push(id + ': the title is cut off');
   return out;
 })"""
+CONTROLS = """() => {                         // every control follows references/interactions.md
+  const out = [], seen = (e) => e.offsetWidth > 0, name = (e) => (e.getAttribute('aria-label') || e.textContent || e.id || e.className).trim().slice(0, 40);
+  for (const e of document.querySelectorAll('input[type=checkbox], [aria-pressed]')) if (seen(e) && !e.closest('.glide') && !e.classList.contains('squash')) out.push(`toggle without squash: ${name(e)}`);
+  for (const e of document.querySelectorAll('[aria-pressed], [role=tab]')) { const p = e.parentElement; if (seen(e) && !p.classList.contains('glide') && [...p.children].filter((c) => c.matches('[role=tab]') || (c.matches('[aria-pressed]') && !c.classList.contains('squash'))).length > 1) out.push(`option list without a gliding pill: ${name(p)}`); }
+  for (const e of document.querySelectorAll('.glide')) if (seen(e) && e.querySelectorAll('.pill').length !== 1) out.push(`option list shows no choice: ${name(e)}`);
+  for (const e of document.querySelectorAll('button')) if (seen(e) && /\\bdelete\\b|reset layout/i.test(e.textContent) && !e.classList.contains('hold')) out.push(`confirm button without hold: ${name(e)}`);
+  return [...new Set(out)];
+}"""
+DIALOGS = {"add widget": "widgetsDialog()", "buy or sell": "tradeDialog({id: 0, name: 'Test', currency: 'ILS', price: 1})", "add it yourself": "manualDialog('Test')", "cash": "cashDialog()",
+           "transactions": "transactionsDialog(D.holdings[0].id)", "columns": "columnsMenu(document.getElementById('customize'))"}
 CONTRAST = """() => {
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
@@ -187,9 +197,18 @@ def check(url, shots, only, playwright):
                 button.click()
             page.wait_for_timeout(200)
             note(page.evaluate("[...document.querySelectorAll('.tbl')].map(t => t.closest('.grid-stack-item')).filter(n => !n.querySelector('table')).map(n => n.getAttribute('gs-id') + ': its numbers button shows no table')"))
+            page.evaluate("setEditing(true)")
+            note(page.evaluate(CONTROLS))
+            for what, call in DIALOGS.items():
+                stage[0] = "board, " + what
+                page.evaluate(call)
+                page.wait_for_timeout(350)
+                note(page.evaluate(CONTROLS))
+                page.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
         stage[0] = "news page, " + name
         page.goto(url)
         page.wait_for_load_state("networkidle")
+        note(page.evaluate(CONTROLS))
         note(sideways(page))
         shoot(page, f"news-{name}")
         page.context.close()

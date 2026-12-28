@@ -33,14 +33,17 @@ action per story, and emails you when something new appears. One plain Python pr
 
 ## The portfolio board - http://localhost:8765/portfolio
 Open it from the menu. The first visit asks for your first instrument; after that you get a board of widgets.
-- **Search** by Tel Aviv paper number, ticker, or English/Hebrew name. Suggestions come from a list kept in the database
+- **Search** (the magnifier at the top right adds an instrument) by Tel Aviv paper number, ticker, or English/Hebrew name. Suggestions come from a list kept in the database
   (about 17,000 US and Tel Aviv shares and funds, refreshed weekly), so typing sends nothing out. Anything not in it can be
   looked up online, or added by hand with your own price.
 - **Currency follows the security**: a paper number is priced in shekels unless the fund itself is priced in a foreign
   currency; `TEVA` is the New York share in dollars and `629014` is the Tel Aviv one in shekels. Totals switch between ILS and USD,
   and past values use each day's exchange rate.
-- **Customize**: drag widgets by their title, resize them from the edges, remove them, or pick from all 45 under *Add widget*.
+- **Customize**: drag widgets by their title, resize them from the edges, remove them, or switch any of the 45 on and off under *Add widget*.
   The layout is saved in the database. Narrow windows show one column and cannot be rearranged.
+- **Favourites**: while customizing, press the heart on a widget. Afterwards only your favourites show a heart. They are kept in the database,
+  also after a reset of the layout or a new version.
+- **Deleting a transaction and resetting the layout** need a one-second hold on the button, until it is full.
 - **`?`** next to every metric and column explains what it is, how to read it and how it is calculated. Texts: `newsroom/static/metric-help.js`.
 - **Buys and sells**: click a holding's name to add, change or delete them.
 

@@ -14,6 +14,13 @@ RATIO = """([fg, bg]) => { const c = document.createElement('canvas').getContext
   const lum = (v) => { c.fillStyle = v; c.fillRect(0, 0, 1, 1); const d = [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((x) => x / 255).map((x) => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * d[0] + .7152 * d[1] + .0722 * d[2]; };
   const x = lum(fg), y = lum(bg); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }"""
 
+PARTWAY = """async ([button, moving, side]) => {        // press, stop the movement part-way, measure, let it finish: does not depend on the computer's speed
+  document.querySelector(button).click(); await new Promise((r) => setTimeout(r));
+  const e = document.querySelector(moving), all = e.getAnimations(); if (!all.length) return null;
+  for (const a of all) { a.pause(); a.currentTime = a.effect.getTiming().duration * .15; }
+  const at = e.getBoundingClientRect()[side]; all.forEach((a) => a.finish()); return at;
+}"""
+
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
@@ -110,25 +117,19 @@ def main():
 
             # 3 glide
             start, end = box("#ranges .pill"), box("#ranges button:nth-child(1)")
-            page.locator("#ranges button:nth-child(1)").click()
-            page.wait_for_timeout(50)
-            middle = box("#ranges .pill")
-            page.wait_for_timeout(400)
+            half = page.evaluate(PARTWAY, ["#ranges button:nth-child(1)", "#ranges .pill", "x"])
             landed = box("#ranges .pill")
-            ok(f"{look}: pill glides", (end["x"] + 5 < middle["x"] < start["x"] - 1) if look != "calm" else abs(middle["x"] - end["x"]) < 1.5, f"{start['x']:.0f} > {middle['x']:.0f} > {landed['x']:.0f}")
+            ok(f"{look}: pill glides", half is None if look == "calm" else half is not None and end["x"] + 2 < half < start["x"] - 2, f"{start['x']:.0f} > {half and round(half)} > {landed['x']:.0f}")
             ok(f"{look}: pill lands on the choice", abs(landed["x"] - end["x"]) < 1.5 and abs(landed["width"] - end["width"]) < 1.5 and page.locator(".pill").count() == 1)
 
             # 4 search
             for row in ("#row", "#full"):
                 before, others = box(f"{row} .shell"), page.evaluate("(r) => [...document.querySelectorAll(r + ' > button')].map((b) => b.getBoundingClientRect().x)", row)
-                page.click(f"{row} .shell button")
-                page.wait_for_timeout(60)
-                middle = box(f"{row} .shell")
-                page.wait_for_timeout(350)
+                half = page.evaluate(PARTWAY, [f"{row} .shell button", f"{row} .shell", "width"])
                 after = box(f"{row} .shell")
                 ok(f"{look}: {row} " + ("takes free room" if row == "#row" else "floats when the row is full"), page.evaluate("(r) => document.querySelector(r + ' .xsearch').classList.contains('in-row')", row) == (row == "#row"))
                 ok(f"{look}: {row} search grows from its button", after["width"] > 200 and after["y"] == before["y"] and (abs(after["x"] - before["x"]) < 1 or abs(after["x"] + after["width"] - before["x"] - before["width"]) < 1)
-                   and ((before["width"] < middle["width"] < after["width"]) if look != "calm" else middle["width"] == after["width"]), f"{before['width']:.0f} > {middle['width']:.0f} > {after['width']:.0f}")
+                   and (half is None if look == "calm" else half is not None and before["width"] + 2 < half < after["width"] - 2), f"{before['width']:.0f} > {half and round(half)} > {after['width']:.0f}")
                 ok(f"{look}: {row} nothing else moves", others == page.evaluate("(r) => [...document.querySelectorAll(r + ' > button')].map((b) => b.getBoundingClientRect().x)", row))
                 page.keyboard.type("teva")
                 ok(f"{look}: {row} typing goes straight in", page.input_value(f"{row} input") == "teva")
