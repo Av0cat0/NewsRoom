@@ -12,17 +12,89 @@ _HEB = "א-ת"
 
 # Weak aliases (short, ambiguous names like "Partner" or "לאומי") only count when the text also
 # talks about markets/companies, so "ביטוח לאומי" or the Nova festival don't produce false hits.
-_CONTEXT = re.compile(
-    "|".join(["מניה", "מניית", "מניות", "בורסה", "שוק ההון", "תא 35", "תא 125", "בנק", "חברת", "קבוצת",
-              "רבעון", "דוחות", "דוח כספי", "שווי שוק", "stock", "shares", "tase", "tel aviv", "quarter",
-              "earnings", "ltd", "inc", "holdings", "group"]))
+def _mentions(words: str) -> re.Pattern:
+    """Any of these at the start of a word, so "מניה" (share) is not found inside "גרמניה" (Germany)."""
+    return re.compile(f"(?<![{_HEB}a-z0-9])[והבלמשכ]{{0,2}}(?:{words})")
 
 
-# A company name that is also an everyday word. "טבע" is also "nature", and with a prefix "מטבע" is "coin / currency".
-# It never takes ה or מ as the company's name, is not Teva after words like "שמורת" (reserve), and only counts when the
-# text also talks about the company's business.
-_EVERYDAY = {"טבע": (re.compile(f"(?<![{_HEB}])(?<!שמורת )(?<!רשות )(?<!חוקי )(?<!פגעי )(?<!איתני )(?<!בחיק )(?<!אסון )[ובלש]{{0,2}}טבע(?![{_HEB}])"),
-                     re.compile("תרופ|פארמה|פרמצבט|מניה|מניית|מניות|פיטור|פיטרה|מפטרת|יפוטרו|עובדי|מנכל|נוטרילון|דוחות|אנליסט|שוק ההון|בורסה|fda"))}
+_CONTEXT = _mentions("|".join(["מניה", "מניית", "מניות", "בורסה", "שוק ההון", "תא 35", "תא 125", "בנק", "חברת", "קבוצת",
+                               "רבעון", "דוחות", "דוח כספי", "שווי שוק", "stock", "shares", "tase", "tel aviv", "quarter",
+                               "earnings", r"ltd\b", r"inc\b", "holdings", "group"]))
+
+
+@dataclass(frozen=True)
+class Everyday:
+    """How to tell a company from the everyday word, person or place with the same name. All parts are regex pieces
+    that see the text after norm(): no quotes, punctuation as spaces, lower case."""
+    prefixes: str = "והבלמשכ"  # attached Hebrew letters that may precede the name
+    not_after: str = ""        # words right before it that mean something else: "שמורת" (reserve) + "טבע"
+    not_before: str = ""       # words right after it that mean something else: "פוקס" + "ניוז"
+    needs: str = ""            # the text must also mention one of these ...
+    or_company: bool = False   # ... or name another company beyond doubt
+    never_with: str = ""       # the text must not mention any of these
+
+    def regex(self, name: str) -> re.Pattern:
+        behind = "".join(f"(?<!{w} )" for w in self.not_after.split("|") if w)
+        ahead = f"(?! (?:{self.not_before}))" if self.not_before else ""
+        if re.match(f"[{_HEB}]", name):
+            prefix = f"[{self.prefixes}]{{0,2}}" if self.prefixes else ""
+            return re.compile(f"(?<![{_HEB}]){behind}{prefix}{re.escape(name)}(?![{_HEB}]){ahead}")
+        return re.compile(f"(?<![a-z0-9]){behind}{re.escape(name)}s?(?![a-z0-9]){ahead}")
+
+    def fits(self, low: str, other_company: bool) -> bool:
+        if self.never_with and _mentions(self.never_with).search(low):
+            return False
+        return not self.needs or (self.or_company and other_company) or bool(_mentions(self.needs).search(low))
+
+
+_RESULTS = "רבעון|רווח|דוחות|הכנסות|דיבידנד|מניה|מניית|מניות|אנליסט|שווי שוק"
+_INSURANCE = f"{_RESULTS}|ביטוח|פוליס|פנסי|קרנות|גמל|גידור|תשואה|ייצוגית"
+_DEALS = "מיליון שקל|מיליארד שקל|מיליון דולר|מיליארד דולר|רוכש|רכישת|מיזוג|למכור|השקעה"
+
+# "טבע" is also "nature", and with a prefix "מטבע" is "coin / currency". Keys are normalised names from data/universe.csv.
+_EVERYDAY = {
+    "טבע": Everyday("ובלש", not_after="שמורת|רשות|חוקי|פגעי|איתני|בחיק|אסון",
+                    needs="תרופ|פארמה|פרמצבט|מניה|מניית|מניות|פיטור|פיטרה|מפטרת|יפוטרו|עובדי|מנכל|נוטרילון|דוחות|אנליסט|שוק ההון|בורסה|fda"),
+    # banks
+    "לאומי": Everyday("ובלמש", not_after="ביטוח|לביטוח|ביטחון|לביטחון|בטחון|לבטחון|פארק|גן|יום|אבל|אסון|פרויקט|מאבק|מוזיאון|שירות|חוב|מרכז|מוקד|מטה|צוות|מערך|מכון|תוכנית",
+                      needs=f"בנק|{_RESULTS}|{_DEALS}"),
+    "הפועלים": Everyday("ובלמש", not_before="בה |בהם|בהן|בתחום|באזור|בשטח|לחו|למען|נגד", needs=f"בנק|בהובלת|{_RESULTS}", or_company=True),
+    "דיסקונט": Everyday(not_after="רשת|רשתות|חנות|חנויות|מחירי|סופר", not_before="השקעות"),
+    # insurers: a person, a road, a tower and "all of"
+    "הראל": Everyday("ובלמש", not_after="עדן|ירדן|שירן|מעיין|יוסי|דוד", needs=_INSURANCE, or_company=True),
+    "harel": Everyday(not_after="shiran|maayan|eden", needs="insur|profit|q[1-4]|quarter|shares|stake|pension", or_company=True),
+    "איילון": Everyday("ובלמש", not_after="נתיבי|בנתיבי|כביש|נתיב|עמק", needs="ביטוח|פוליס|פנסי|גמל|אלטשולר", never_with="מפגינ|הפגנ|מהומ|נחסמ|חסימ|עצורים|צמיגים"),
+    "מגדל": Everyday("ולמש", not_before="היוקרה|יוקרה|בן |של |מגורים|מגוריו|משרדים|חדש|חמישי|המים|העמק|[0-9]",
+                     needs=f"{_INSURANCE}|השכר|מנכל", or_company=True),
+    "כלל": Everyday("ול", not_after="בדרך|דרך|מן|ללא", not_before="לא|ה[א-ת]|לה[א-ת]|עובדי|ישראל|אזרחי|תושבי|וכלל",
+                    needs=f"ביטוח|{_RESULTS}|{_DEALS}", or_company=True),
+    "phoenix": Everyday(not_before="suns|arizona", needs=r"insur|profit|stake|valuation|shares|\bnis\b", never_with="arizona"),
+    # property and energy
+    "אזורים": Everyday("ולש", not_after="אילו|כמה|שני|מספר", not_before="[א-ת]+(?:ים|ות) ?", needs=f"{_RESULTS}|דירות|נדלן|יזמי|פינוי בינוי|חברת הבנייה"),
+    "דוראל": Everyday(never_with="טראמפ|מיאמי|פלורידה|גולף"),
+    "doral": Everyday(never_with="trump|miami|florida|golf"),
+    "נופר": Everyday("ובלמש", needs=f"{_RESULTS}|אנרגי|סולאר|ייצוגית|אגירה"),
+    "חברת החשמל": Everyday(not_before="הפלסטינית|הפלסטיני|המזרח|הירדנית|הלבנונית|האוקראינית|הצרפתית"),
+    "עזריאלי": Everyday(not_before="שרונה"),
+    "ביג": Everyday(not_before="שורט|דיל|דאטה|טק|מק|בן|ברדר|באנג|ביזנס"),
+    "אשטרום": Everyday(not_before="נכסים"),
+    # technology
+    "פורמולה": Everyday(not_before="1|אחת|אי |e |2|3"),
+    "formula": Everyday(not_before="1|one|e ", needs="systems|shares|software|matrix|magic|nasdaq"),
+    "מטריקס": Everyday("ובלמש", not_after="סרטי|סרט"),
+    "matrix": Everyday(not_after="the", needs="shares|software|formula|magic|israel"),
+    "גילת": Everyday("ובלש", needs=f"{_RESULTS}|{_DEALS}|לווי|לוין|חוזה|הזמנה|תקשורת"),
+    # consumer, telecom, transport
+    "פוקס": Everyday("ובלמש", not_before="ניוז|ספורט", needs=f"{_RESULTS}|ויזל|נייקי|גמבו|אופנה|חנויות|קמעונ|קניון|ביטוח",
+                     never_with="טראמפ|הבית הלבן"),
+    "בזק": Everyday("ובלש", not_after="צמד|מלחמת|מבצע|תוכנית|ביקור|פשיטת|מתקפת|שער|מכירת"),
+    "partner": Everyday(needs="telecom|cellular|cellcom|mobile|communications|fiber|5g|bezeq"),
+    "שטראוס": Everyday(not_after="עופרה|עפרה|לעופרה|לעפרה|לוי|ריכרד|יוהאן"),
+    "צים": Everyday("ובלמש", not_after="עדי|אידי|עידן|משפחת|יודי"),
+    # the exchange itself, not the market ("הבורסה ננעלה בעליות") or the district ("מתחם הבורסה")
+    "הבורסה": Everyday("", not_after="מתחם|למתחם|במתחם|אזור", not_before="היום|ננעל|נפתח|נסחר|בעליות|בירידות|בוול|בניו",
+                       needs="יור הבורסה|מנכל הבורסה|מנכלית הבורסה|הבורסה (?:מתכננת|תרחיב|בודקת|בדרך להיות)|שעות המסחר|רפורמה במדדים"),
+}
 
 
 def norm(text: str, lower: bool = True) -> str:
@@ -42,7 +114,7 @@ def _is_caps_ticker(alias: str) -> bool:
 def _alias_regex(alias: str) -> re.Pattern:
     """Whole-word match. Hebrew aliases tolerate attached prefixes (ה/ב/ל/מ/ו/ש/כ)."""
     if alias in _EVERYDAY:
-        return _EVERYDAY[alias][0]
+        return _EVERYDAY[alias].regex(alias)
     body = re.escape(alias)
     if re.match(f"[{_HEB}]", alias):
         return re.compile(f"(?<![{_HEB}])[והבלמשכ]{{0,2}}{body}(?![{_HEB}])")
@@ -81,10 +153,17 @@ class Universe:
         low, cased = norm(text), norm(text, lower=False)
         has_ctx = bool(_CONTEXT.search(low))
         found: dict[str, str] = {}
+        everyday = []
         for cid, alias, rx, weak, caps in self._pats:
-            if cid in found or (weak and not has_ctx) or (alias in _EVERYDAY and not _EVERYDAY[alias][1].search(low)):
+            if cid in found or not rx.search(cased if caps else low):
                 continue
-            if rx.search(cased if caps else low):
+            if (rule := _EVERYDAY.get(norm(alias))) and not caps:
+                everyday.append((cid, alias, rule))
+            elif has_ctx or not weak:
+                found[cid] = alias
+        sure = set(found)
+        for cid, alias, rule in everyday:  # last, because a company named beyond doubt helps to settle these
+            if cid not in found and rule.fits(low, bool(sure - {cid})):
                 found[cid] = alias
         return list(found.items())
 
