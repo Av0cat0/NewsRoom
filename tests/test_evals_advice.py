@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from newsroom import advisor
+from newsroom import reading
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "evals"))
@@ -18,8 +18,14 @@ NEVER = re.compile("(?!)")
 
 
 @pytest.fixture(scope="module")
-def healthy():
-    return evals.score(ROWS, evals.suggest(HEADLINES))
+def prepared():
+    return evals.prepare(HEADLINES)
+
+
+@pytest.fixture(scope="module")
+def healthy(prepared):
+    rules, items = prepared
+    return evals.score(ROWS, [rules.advise(i).action for i in items])
 
 
 def test_the_set_is_sound():
@@ -40,12 +46,14 @@ def test_always_the_same_answer_is_blocked(healthy, always):
 
 
 @pytest.mark.parametrize("break_it", [
-    lambda mp: mp.setattr(advisor, "_POS", NEVER),
-    lambda mp: mp.setattr(advisor, "_NEG", NEVER),
-    lambda mp: (mp.setattr(advisor, "_POS", advisor._NEG), mp.setattr(advisor, "_NEG", advisor._POS)),
-    lambda mp: mp.setitem(advisor._EVENTS, "distress", advisor._EVENTS["funding_round"]),
-    lambda mp: mp.setitem(advisor._EVENTS, "exit_acquisition", advisor._EVENTS["distress"]),
-], ids=["no-good-words", "no-bad-words", "good-and-bad-swapped", "layoffs-are-good", "deals-are-bad"])
-def test_the_gate_blocks_a_broken_rule(monkeypatch, healthy, break_it):
+    lambda mp: mp.setattr(reading, "_GOOD", NEVER),
+    lambda mp: mp.setattr(reading, "_BAD", NEVER),
+    lambda mp: (mp.setattr(reading, "_GOOD", reading._BAD), mp.setattr(reading, "_BAD", reading._GOOD)),
+    lambda mp: mp.setattr(reading, "_LAYOFFS", NEVER),
+    lambda mp: mp.setattr(reading, "_BUYS", NEVER),
+    lambda mp: mp.setattr(reading, "_PRIVATE", NEVER),
+], ids=["no-good-words", "no-bad-words", "good-and-bad-swapped", "layoffs-ignored", "purchases-ignored", "private-companies-count"])
+def test_the_gate_blocks_a_broken_rule(monkeypatch, prepared, healthy, break_it):
     break_it(monkeypatch)
-    assert evals.is_worse(evals.score(ROWS, evals.suggest(HEADLINES)), healthy)
+    rules, items = prepared
+    assert evals.is_worse(evals.score(ROWS, [rules.advise(i).action for i in items]), healthy)

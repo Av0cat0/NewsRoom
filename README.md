@@ -97,10 +97,11 @@ can be summarized; the feed excerpt kept with each new row (`articles.body`) fil
 ## Advice per story
 Each stored story gets a suggested action (`buy / sell / avoid / watch`), instruments (tickers, ETFs), the
 reasoning, the risks and a confidence. Click the badge in the grid to see it all. Stored in table `advice`.
-- **Rules (default, no setup)**: event type + a small word list set the direction; `data/instruments.yaml` maps
-  companies and sectors to tickers and ETFs (edit it, and verify every symbol before trading). Example:
-  "Nvidia CEO returns" -> bullish -> *consider NVDA + QQQ, XLK*. It only reads wording, so it can miss context
-  (who is the target in a deal, whether the news is already priced in).
+- **Rules (default, no setup)**: `newsroom/reading.py` decides whether the headline is good or bad news for a company;
+  `data/instruments.yaml` maps companies and sectors to tickers and ETFs (edit it, and verify every symbol before
+  trading). Example: "Amazon acquires Decart" -> bullish -> *consider buying AMZN*. Unclear or mixed news, and private
+  companies, are `watch`; funds are only ever `watch`. It reads wording, not prices: on headlines it had never seen it
+  was right for 19 of 32 `buy` and 4 of 11 `avoid` stories (2026-12-29). The rules are in docs/SDLC.md.
 - **Claude (optional)**: put `ANTHROPIC_API_KEY` in `.env` and Claude writes the advice from the headline and the
   linked companies/sectors (config `advice:`). Capped at `max_llm_per_poll`; any failure falls back to the rules.
   Roughly a cent per story with the default model; `claude-haiku-5-5` is about 40x cheaper.
@@ -204,7 +205,7 @@ None of it is needed to run the app. The app's own optional Claude features are 
 | [CLAUDE.md](CLAUDE.md) | Rules and traps, read at the start of every session |
 | [docs/SDLC.md](docs/SDLC.md) | The steps from idea to live, what needs the owner's word, the roadmap |
 | [evals/](evals/score.py) | 280 real headlines with the right companies; a change that gets fewer right is blocked |
-| [evals/score_advice.py](evals/score_advice.py) | 359 real headlines with the right advice (buy, avoid or watch); a change that makes the advice fit less often is blocked |
+| [evals/score_advice.py](evals/score_advice.py) | 841 real headlines with the right advice (buy, avoid or watch); a change that makes the advice fit less often is blocked |
 | [tests/test_faults.py](tests/test_faults.py) | Makes every outside source fail on purpose |
 | [tests/test_toolkit.py](tests/test_toolkit.py) | Fails when a skill, agent, hook or workflow is missing from this section, or a skill breaks the format rules |
 | [ci.yml](.github/workflows/ci.yml) | Runs `tests`, `evals`, `lint` and `secrets` on every pull request; `main` accepts nothing else |

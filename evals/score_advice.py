@@ -7,7 +7,7 @@ The right answer is what the headline itself says, not what the price did later:
   buy    clearly good news for a listed company or a market, also when it buys another company
   avoid  clearly bad news for one (layoffs count as bad news)
   watch  everything else: unclear or mixed news, private companies, and stories that are not about business
-The owner's rules for the unclear cases are in docs/SDLC.md. Most news is "watch", so the score is the average of the three shares: always saying "watch" gets 33%, not 75%.
+The owner's rules for the unclear cases are in docs/SDLC.md. Most news is "watch", so the score is the average of the three shares: always saying "watch" gets 33%, not 78%.
 Each headline takes the same way as in the app (event, companies, sectors, advice), without the summary, network or Claude."""
 from __future__ import annotations
 import argparse
@@ -26,8 +26,8 @@ def load(path: Path = HERE / "advice.csv") -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def suggest(headlines: list[str]) -> list[str]:
-    """What the app would advise. A new list of companies each time, so one headline cannot change the answer to the next."""
+def prepare(headlines: list[str]) -> tuple:
+    """What the advisor gets to see of each headline, and the advisor. A new list of companies each time, so one headline cannot change the answer to the next."""
     from newsroom.advisor import NewsItem
     from newsroom.main import App, load_config
     from newsroom.models import Article
@@ -42,12 +42,16 @@ def suggest(headlines: list[str]) -> list[str]:
         sig = app.evaluate(Article("eval", title, "https://example.com/story"))
         store.db.execute("DELETE FROM companies WHERE origin NOT IN ('seed')")
         store.db.execute("DELETE FROM company_aliases WHERE company_id NOT IN (SELECT id FROM companies)")
-        if sig is None:
-            out.append("watch")  # the app shows no advice for it
-            continue
-        links = {kind: [{"id": x.id, "name": x.name, "relation": x.relation} for x in sig.links if x.kind == kind] for kind in ("company", "sector")}
-        out.append(app.advisor.rules.advise(NewsItem(title, "", sig.event_type, links["company"], links["sector"])).action)
-    return out
+        # a headline the app would hide (nothing linked) is asked about all the same: which stories are shown is another question
+        event, found = (sig.event_type, sig.links) if sig else ("general_news", [])
+        links = {kind: [{"id": x.id, "name": x.name, "relation": x.relation} for x in found if x.kind == kind] for kind in ("company", "sector")}
+        out.append(NewsItem(title, "", event, links["company"], links["sector"]))
+    return app.advisor.rules, out
+
+
+def suggest(headlines: list[str]) -> list[str]:
+    rules, items = prepare(headlines)
+    return [rules.advise(i).action for i in items]
 
 
 def score(rows: list[dict], got: list[str]) -> dict:
@@ -64,7 +68,9 @@ def score(rows: list[dict], got: list[str]) -> dict:
 
 
 def is_worse(new: dict, old: dict) -> bool:
-    return new["average"] < old["average"] - 1e-9
+    """The average dropped, or it now says "buy" wrongly more often without as many new right ones: the costly mistake."""
+    more_right, more_wrong = new["right"]["buy"] - old["right"]["buy"], new["false_buys"] - old["false_buys"]
+    return new["average"] < old["average"] - 1e-9 or more_wrong > max(more_right, 0)
 
 
 def describe(s: dict) -> str:
@@ -97,7 +103,7 @@ def main() -> int:
     for title, names in (("Newly wrong", new["wrong"].keys() - old["wrong"].keys()), ("Fixed", old["wrong"].keys() - new["wrong"].keys())):
         print(f"{title}: {len(names)}" + "".join(f"\n  {n}" for n in sorted(names)))
     if is_worse(new, old):
-        print("BLOCKED: the advice fits the headlines less often than before this change.")
+        print("BLOCKED: the advice fits the headlines less often, or says \"buy\" wrongly more often, than before this change.")
         return 1
     return 0
 
