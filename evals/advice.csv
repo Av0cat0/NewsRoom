@@ -34,6 +34,16 @@ buy,Elbit wins $150 million deal for next-generation battlefield communications 
 buy,"דוח חזק לשטראוס: הרווח הנקי זינק ב-42%, החברה תרכוש מניות של עצמה",Israel Hayom,
 buy,"הקבלנות בישראל מתאוששת, והרווח התפעולי של אלקטרה יותר מהוכפל - כלכליסט",Calcalist HE (GNews),
 buy,חצתה את רף ה-2 מיליארד: הרווח הנקי של ויקטורי מזנק,Israel Hayom,
+buy,עסקת ענק: אמזון רוכשת את הסטארט-אפ הישראלי במיליארדי דולר - כיפה,Israeli exits (GNews),A company that buys another one: buy
+buy,פאלו אלטו רוכשת את חברת הסייבר הישראלית תמנון בכ-70 מיליון דולר - כלכליסט,Calcalist HE (GNews),A company that buys another one: buy
+buy,אמזון רוכשת את הטכנולוגיות של Decart הישראלית,Geektime,A company that buys another one: buy
+buy,פאלו אלטו רוכשת עוד סטארטאפ ישראלי במאות מיליוני דולרים,Geektime,A company that buys another one: buy
+buy,פאלו אלטו רוכשת סטארט-אפ ישראלי בכחצי מיליארד דולר,Globes (HE),A company that buys another one: buy
+buy,R-Squared raises $50 million to build a bridge between Israeli startups and Silicon Valley - www.calcalistech.com,Calcalist/CTech (GNews),The headline does not say that it is private: buy
+buy,QIZ Security גייסה 19 מיליון דולר: האיום הקוונטי מקפיץ את הביקוש לאבטחת הצפנה - כלכליסט,Calcalist HE (GNews),The headline does not say that it is private: buy
+buy,פאלו אלטו רוכשת את טרה סקיוריטי הישראלית בכחצי מיליארד דולר,Globes (HE),A company that buys another one: buy
+buy,העסקה נחתמה: אמזון רוכשת את דקארט ב-7.5 מיליארד דולר - mako,Israeli exits (GNews),A company that buys another one: buy
+buy,Leumi Partners signs memorandum of understanding to acquire 10% of Tnuva shares for NIS 1.2 billion - The Jerusalem Post,JPost (GNews),A company that buys another one: buy
 avoid,"חברת SAP שוקלת קיצוץ של 10,000 משרות נוספות במסגרת המעבר ל-AI - כלכליסט",Calcalist HE (GNews),Layoffs or job cuts at a listed company count as bad news
 avoid,Jensen Huang’s dramatic exit clouds Nvidia’s plans to expand its Israel footprint,Times of Israel Tech,
 avoid,קיצוצים בענקית השבבים: מארוול ישראל מפטרת עשרות עובדים - כלכליסט,Calcalist HE (GNews),Layoffs or job cuts at a listed company count as bad news
@@ -75,12 +85,13 @@ avoid,"ויקטורי: הרווח הנקי צנח ב-40% ברבעון השליש
 avoid,Nvidia admits internal complaints involving senior executives were not properly escalated - CTech,Calcalist/CTech (GNews),
 avoid,"לאפל יש בעיה רצינית, והיא רק עכשיו מתחילה לעבוד עליה",Geektime,
 avoid,"טבע סוגרת את פעילות המו""פ הגנרי בכפר סבא: כ-150 עובדים בסכנת פיטורים",Israel Hayom,Layoffs or job cuts at a listed company count as bad news
+avoid,The loophole in the agreement that allowed Teva to lay off 150 employees - The Jerusalem Post,JPost (GNews),Layoffs or job cuts at a listed company count as bad news
+avoid,"בנק הפועלים מרחיב את תוכנית ההתייעלות: 1,450 עובדים יעזבו עד סוף 2028 - כלכליסט",Calcalist HE (GNews),Layoffs or job cuts at a listed company count as bad news
 watch,לקראת השבעת הממשלה: חילי טרופר התפטר מהכנסת,Ynet,
 watch,אחרי יונתן שלו: זו חברת הכנסת הצעירה ביותר אי פעם - שתושבע במקום יורם כהן,Israel Hayom,
 watch,"אלפי משרות, מחסור בעובדי ייצור ותחרות על מהנדסים: התעשיות הביטחוניות מגייסות עובדים בקצב שיא",Globes (HE),
 watch,"""יישארו לך רק הגאונים שהקרנות מחו""ל באות וחוטפות""",Geektime,
 watch,"התפיסה הנקמנית של איזנקוט: כשהמטרה היא נתניהו, כל האמצעים כשרים",Israel Hayom,
-watch,עסקת ענק: אמזון רוכשת את הסטארט-אפ הישראלי במיליארדי דולר - כיפה,Israeli exits (GNews),The headline does not say whether the deal is good for the buyer
 watch,התקפה היסטורית: המספרים המפלצתיים של מכבי תל אביב,Israel Hayom,
 watch,השעון מתקתק: ההבטחה של איזנקוט למילואימניקים עומדת למבחן,Israel Hayom,
 watch,"האזנות סתר, בגידה ואיומים ברצח: הטלטלה הפוליטית של מדינת הענק באסיה",Israel Hayom,
@@ -91,7 +102,6 @@ watch,נשיא הכוכב האדום בלם את מכבי תל אביב - אבל
 watch,ג'נריישן מפצלת את פעילות התחבורה: בוחנת הנפקת בון תור - כלכליסט,Calcalist HE (GNews),
 watch,הסדרה החדשה של נטפליקס מזכירה למה מדובר ביצירת מופת,Israel Hayom,
 watch,זול יותר מאילת: המבצע החריג של רשת ויקטורי,Israel Hayom,
-watch,פאלו אלטו רוכשת את חברת הסייבר הישראלית תמנון בכ-70 מיליון דולר - כלכליסט,Calcalist HE (GNews),The headline does not say whether the deal is good for the buyer
 watch,דיווח: מכבי תל אביב מוכנה לשלם פיצוי עבור שחקן הכוכב האדום בלגרד,Israel Hayom,
 watch,לראשונה בישראל: הגודל החדש של בקבוקי קוקה-קולה,Israel Hayom,
 watch,האקזיט שמסתתר בדוחות הפניקס: 152 מיליון שקל לסוכן ביטוח אחד - כלכליסט,Calcalist HE (GNews),
@@ -111,7 +121,6 @@ watch,“The IAI IPO will be the largest ever held in Israel by a wide margin”
 watch,"טראמפ: ""רוביו משוחח עם ההנהגה כדי 'להכיל את הסיטואציה'"", קובה: ""מתקפה נפשעת""",Israel Hayom,
 watch,Former Coinbase executives raise $11.5 million to tackle the quantum encryption threat - CTech,Calcalist/CTech (GNews),The company is private: there is nothing to buy or avoid
 watch,מכה ל-OpenAI לקראת ההנפקה: פספסה ב-42% את יעד המכירות ללקוחות עסקיים - כלכליסט,Calcalist HE (GNews),The company is private: there is nothing to buy or avoid
-watch,אמזון רוכשת את הטכנולוגיות של Decart הישראלית,Geektime,The headline does not say whether the deal is good for the buyer
 watch,ענקית התעופה מרחיבה פעילות: 12 מטוסים ויעדים חדשים,Israel Hayom,
 watch,גל פיטורים נוסף בהייטק: חברת הגיימינג הישראלית מפטרת כ-15% מעובדיה,Israel Hayom,The company is private: there is nothing to buy or avoid
 watch,פריצת דרך: מדענים ייצרו תרופה לסרטן מצמחי טבק,Israel Hayom,
@@ -119,13 +128,11 @@ watch,2.7 מיליון שקל בלבד: החברה שתרכוש את KFC ביש�
 watch,ההישג של לוין נמחק: הכנסת ביטלה את חוק שינוי הרכב הוועדה לבחירת שופטים - כלכליסט,Calcalist HE (GNews),
 watch,עמית ימנה את חבריה: הממשלה תאשר את ההצעה להקמת ועדת חקירה ממלכתית ל-7/10,Ynet,
 watch,מספרד ועד אוסטרליה: גל מתקפות סייבר מחזיר ממשלות לעידן שלפני האינטרנט,Globes (HE),
-watch,פאלו אלטו רוכשת עוד סטארטאפ ישראלי במאות מיליוני דולרים,Geektime,The headline does not say whether the deal is good for the buyer
 watch,שנתיים לפני המועד המקורי: נגיד בנק ישראל התפטר מתפקידו,Israel Hayom,The effect on the market is not in the headline
 watch,ברית הלאומניות: לה פן ומלוני מתקרבות לקראת שנת הבחירות באירופה,Ynet,
 watch,"""כמו לתחזק מטוס שמטעה אותך"": עוד בכיר התפטר מגוגל מחשש לבטיחות ה-AI - כלכליסט",Calcalist HE (GNews),
 watch,שני אקזיטים לא הספיקו: עופר בן נון רוצה להקים מיזם סייבר חדש - כלכליסט,Calcalist HE (GNews),
 watch,"יו""ר תע""א: ""תעשיות ביטחוניות הן לא הבנק של המדינה"" - כלכליסט",Calcalist HE (GNews),
-watch,The loophole in the agreement that allowed Teva to lay off 150 employees - The Jerusalem Post,JPost (GNews),
 watch,פחות מ-1%: הנתון הקיצוני של הפועל תל אביב ביורוליג,Israel Hayom,
 watch,Israel targets $20 billion in defense exports by next year - The Jerusalem Post,JPost (GNews),
 watch,אחרי בן זיני: עדי הימלבלוי עוברת לליגה של המיליונים,Israel Hayom,
@@ -183,13 +190,10 @@ watch,Reid Hoffman questions companies blaming AI for layoffs - www.calcalistech
 watch,היערכות להסלמה במצב הביטחוני - 10 מיליארד שקל יועברו לקרן הפיצויים,Israel Hayom,
 watch,ה-FBI יוצא למבצע סייבר חדש: כך ינסה לבלום את מתקפות ההאקרים,Israel Hayom,
 watch,"""We see signs of overheating, and they are concentrated in security for AI"" - www.calcalistech.com",Calcalist/CTech (GNews),
-watch,פאלו אלטו רוכשת סטארט-אפ ישראלי בכחצי מיליארד דולר,Globes (HE),The headline does not say whether the deal is good for the buyer
 watch,"פחות מנהלים, יותר מומחים: כך AI משנה ארגונים - כלכליסט",Calcalist HE (GNews),
 watch,אזהרה מוושינגטון: הישארות נתניהו כראש ממשלת מעבר תוביל לסנקציות נגד ישראל,Ynet,
-watch,"בנק הפועלים מרחיב את תוכנית ההתייעלות: 1,450 עובדים יעזבו עד סוף 2028 - כלכליסט",Calcalist HE (GNews),"Savings plan: people leave, costs fall"
 watch,סטארטאפ ישראלי שנחשף עכשיו רוצה לחסוך לצוותי הסייבר הרבה זמן,Geektime,
 watch,"Just months old, Israeli AI startup Ora raises $75 million in two funding rounds - www.calcalistech.com",Calcalist/CTech (GNews),The company is private: there is nothing to buy or avoid
-watch,R-Squared raises $50 million to build a bridge between Israeli startups and Silicon Valley - www.calcalistech.com,Calcalist/CTech (GNews),The company is private: there is nothing to buy or avoid
 watch,Israel’s defense procurement boom pushes reciprocal purchases to record $6.5 billion - CTech,Calcalist/CTech (GNews),
 watch,אחרי 38 שנה: חברת התעופה הוותיקה מפסיקה לפעול,Israel Hayom,
 watch,"""הכל כלול"": אביו של עידן שתיוי ז""ל מגייס מפגינים לטיסה לפגישת איזנקוט-טראמפ",Israel Hayom,
@@ -208,7 +212,6 @@ watch,פיני גרשון טוען: הסיבה שעודד קטש עדיין במ
 watch,"Nvidia is giving CFO Colette Kress $15 million, but she'll have to stay for two more years to get it - CTech",Calcalist/CTech (GNews),
 watch,בצלם AI - כלכליסט,Calcalist HE (GNews),
 watch,אין מספיק חשמל: אנבידיה חשפה את הבעיה של משק האנרגיה הישראלי,Globes (HE),
-watch,QIZ Security גייסה 19 מיליון דולר: האיום הקוונטי מקפיץ את הביקוש לאבטחת הצפנה - כלכליסט,Calcalist HE (GNews),The company is private: there is nothing to buy or avoid
 watch,ישראל במיקום מפתיע: 5 המדינות שבהן עובדים הכי הרבה שעות בשנה,Israel Hayom,
 watch,אזהרה חמורה: צילום במשקפיים חכמים עלול להוביל לעד 5 שנות מאסר,Israel Hayom,
 watch,"מי ""לקח את כל הקופה"" - ומי התאכזב? המנצחים והמפסידים בממשלת איזנקוט",Israel Hayom,
@@ -222,10 +225,9 @@ watch,"""AI can be a genuine technological revolution while individual AI compan
 watch,הנפקת קרפור תקועה - הרשת בדרך להימכר לסופר ספיר - כלכליסט,Calcalist HE (GNews),
 watch,אזהרה מהדמוקרטים בוושינגטון: הישארות נתניהו כראש ממשלת מעבר תוביל לסנקציות,Ynet,
 watch,Former Unit 81 commander and IDF special operations chief raise $23 million for drone-detection startup - CTech,Calcalist/CTech (GNews),The company is private: there is nothing to buy or avoid
-watch,פאלו אלטו רוכשת את טרה סקיוריטי הישראלית בכחצי מיליארד דולר,Globes (HE),The headline does not say whether the deal is good for the buyer
 watch,באיחוד האירופי מקדמים הצעת חוק שתאסור על פיטורים באמצעות סוכן AI - כלכליסט,Calcalist HE (GNews),
 watch,הסטארטאפ הישראלי-אמריקאי Deel משיק שירות פיטורים חדש,Geektime,
-watch,מיזוג ענק בטבק: יצרנית מרלבורו בוחנת רכישת אימפריאל ברנדס - כלכליסט,Calcalist HE (GNews),The headline does not say whether the deal is good for the buyer
+watch,מיזוג ענק בטבק: יצרנית מרלבורו בוחנת רכישת אימפריאל ברנדס - כלכליסט,Calcalist HE (GNews),"Only considering it, nothing is bought yet"
 watch,לנכים אין חניות - ובערים האלה בכלל לא אוכפים,Ynet,
 watch,"""מוכנים להנפקה"": גונג הגיעה לקצב הכנסות שנתי של חצי מיליארד דולר - כלכליסט",Calcalist HE (GNews),The company is private: there is nothing to buy or avoid
 watch,יוצאי אימפרבה וסיירת גולני גייסו 10 מיליון דולר להגנה מפני סיכוני סוכני AI - כלכליסט,Calcalist HE (GNews),The company is private: there is nothing to buy or avoid
@@ -261,13 +263,12 @@ watch,"Four months after founding, Israeli cyber startup Kora raises $20 million
 watch,"""עצרו את מכירת האדמות הגנובות"": הפגנה אנטישמית מול מסעדה יהודית בניו יורק",Israel Hayom,
 watch,לא רק משלוחים: ההמבורגר האהוב מתל אביב פתח סניף חדש,Israel Hayom,
 watch,"הבנק של פאלמר לאקי עושה עלייה: ""תבחרו בנקים שמאמינים בביטחון המדינה שלכם""",Globes (HE),
-watch,העסקה נחתמה: אמזון רוכשת את דקארט ב-7.5 מיליארד דולר - mako,Israeli exits (GNews),The headline does not say whether the deal is good for the buyer
 watch,Nvidia agreed not to move key tech to US for China's Mellanox deal approval - The Jerusalem Post,JPost (GNews),
 watch,"""תודה ג'נסן"": סוחר באופציות גרף רווח של 1,984% מהתאוששות מניית אנבידיה - כלכליסט",Calcalist HE (GNews),
 watch,Sequoia partner and Palo Alto Networks director sells $38 million in shares - www.calcalistech.com,Calcalist/CTech (GNews),
 watch,לא מפתיע: אחרי שטסלה הפסיקה לייצר את הסייברטראק - הביקוש למשומשות זינק - כלכליסט,Calcalist HE (GNews),
 watch,קצר ועלטה ברחבי הארץ - בשיא המאבק של חברת החשמל על מאות מיליוני שקלים - כלכליסט,Calcalist HE (GNews),
-watch,Amazon's $7.5 billion Decart deal exposes the growing price of AI talent - CTech,Calcalist/CTech (GNews),The headline does not say whether the deal is good for the buyer
+watch,Amazon's $7.5 billion Decart deal exposes the growing price of AI talent - CTech,Calcalist/CTech (GNews),"About the price of talent, not about the deal"
 watch,"Nvidia plans to double its workforce in Israel, executive says - CTech",Calcalist/CTech (GNews),
 watch,"Amid scandal, Nvidia’s Israel networking business tops $21 billion as revenue doubles",Times of Israel Tech,Good and bad news in one headline
 watch,"Palo Alto records $71 million Israeli R&D credit, lifting quarterly operating income - CTech",Calcalist/CTech (GNews),
@@ -343,7 +344,6 @@ watch,Former Meta executive Guy Rosen joins the board of Israeli healthtech star
 watch,"""אם זה חוקי, נעשה זאת"": החקירת של מנכ""ל אנבידיה - והגיבוי מטראמפ",Israel Hayom,
 watch,"רבעון שיא לישראייר: 928 אלף נוסעים בנתב""ג - אך הרווחיות נשחקה - כלכליסט",Calcalist HE (GNews),Good and bad news in one headline
 watch,ורטהיים ממשיך לקנות מניות מזרחי טפחות - ויגרוף השנה יותר מחצי מיליארד שקל בדיבידנד - כלכליסט,Calcalist HE (GNews),"An owner buying shares is a hint, not news about the business"
-watch,Leumi Partners signs memorandum of understanding to acquire 10% of Tnuva shares for NIS 1.2 billion - The Jerusalem Post,JPost (GNews),The headline does not say whether the deal is good for the buyer
 watch,קצב ההכנסות של OpenAI הפסיק לצמוח – והלחץ לקראת ההנפקה גובר - כלכליסט,Calcalist HE (GNews),The company is private: there is nothing to buy or avoid
 watch,Elbit plans push into longer-range missiles after $5 billion Germany deal - CTech,Calcalist/CTech (GNews),
 watch,Arora's $10 million bet on Palo Alto is now worth $32 million as cybersecurity stocks surge - CTech,Calcalist/CTech (GNews),

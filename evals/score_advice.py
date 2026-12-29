@@ -4,10 +4,10 @@
   python evals/score_advice.py --against <folder>  also score the code in another copy of the project, and exit 1 if this one is worse
 
 The right answer is what the headline itself says, not what the price did later:
-  buy    clearly good news for a listed company or a market
+  buy    clearly good news for a listed company or a market, also when it buys another company
   avoid  clearly bad news for one (layoffs count as bad news)
-  watch  everything else: unclear or mixed news, deals, private companies, and stories that are not about business
-Most news is "watch", so the score is the average of the three shares: always saying "watch" gets 33%, not 79%.
+  watch  everything else: unclear or mixed news, private companies, and stories that are not about business
+The owner's rules for the unclear cases are in docs/SDLC.md. Most news is "watch", so the score is the average of the three shares: always saying "watch" gets 33%, not 75%.
 Each headline takes the same way as in the app (event, companies, sectors, advice), without the summary, network or Claude."""
 from __future__ import annotations
 import argparse
