@@ -60,6 +60,15 @@ def test_a_review_that_fails_is_never_a_pass(github, monkeypatch):
     assert github.states() == ["pending", "error"] and github.comments() == []
 
 
+def test_a_crash_while_unpacking_is_not_reported_as_problems_found(github, monkeypatch):
+    def broken(pr, folder):
+        raise rv.tarfile.AbsoluteLinkError(rv.tarfile.TarInfo("link"))
+    monkeypatch.setattr(rv, "unpack", broken)
+    monkeypatch.setattr(sys, "argv", ["review_pr.py", "5"])
+    monkeypatch.setattr(sys.stdout, "reconfigure", lambda **k: None, raising=False)
+    assert rv.main() == 2 and github.states() == ["pending", "error"]
+
+
 def test_a_dry_run_sends_nothing(github, monkeypatch):
     reply(monkeypatch, BUG)
     assert rv.review(5, "sonnet", True) == 1

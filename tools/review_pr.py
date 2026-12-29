@@ -194,7 +194,7 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     try:
         return accept(args.number, args.accept) if args.accept else review(args.number, args.model, args.dry_run)
-    except NotReviewed as exc:
+    except (NotReviewed, OSError, subprocess.SubprocessError, tarfile.TarError) as exc:
         print(f"Not reviewed: {exc}", file=sys.stderr)
         return 2
 
