@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-NOT_LISTED_YET = {"isracard"}      # right answers the app cannot give, because data/universe.csv has no such company
+NOT_LISTED_YET: set[str] = set()   # right answers the app cannot give, because data/universe.csv has no such company
 
 
 def load(path: Path = HERE / "headlines.csv") -> list[dict]:
