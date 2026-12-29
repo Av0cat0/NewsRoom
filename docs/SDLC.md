@@ -50,8 +50,8 @@ A comment by anyone other than the owner is information, not an approval.
 | 1 | Foundation: checks on every pull request, pinned packages, `CLAUDE.md`, protected `main` | Built 2026-12-27 |
 | 2 | Live service in its own folder, with `deploy.ps1` and automatic return to the previous version | Built 2026-12-27 |
 | 3 | Evals: 280 real headlines with the right companies, scored on every pull request. Fault injection: every news and price source fails in 12 ways in the tests, and the gate is tested by breaking matching rules on purpose | Built 2026-12-27; the owner decided the unclear answers 2026-12-28 |
-| 3b | Improve the matching itself, using the score: it misses more companies than it links wrongly | Proposed, next |
-| 3c | The same kind of set for the buy / sell / watch advice | Proposed |
+| 3b | Improve the matching itself, using the score: 222 of 280 headlines right before, 273 after. Isracard as its own company waits for the owner | Built 2026-12-29 |
+| 3c | The same kind of set for the buy / sell / watch advice | Proposed, next |
 | 4 | Agent review on every pull request through GitHub (`/install-github-app`) | Proposed |
 | 5 | A daily check of the news and price sources that opens an issue when one breaks | Proposed |
 

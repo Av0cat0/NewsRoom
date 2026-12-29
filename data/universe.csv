@@ -1,20 +1,20 @@
 id,name_en,name_he,sector,parent,aliases,weak_aliases
-leumi,Bank Leumi,בנק לאומי,banks,,Leumi,לאומי
+leumi,Bank Leumi,בנק לאומי,banks,,Leumi|Leumi Partners|לאומי פרטנרס|לאומי טרייד|לאומיטק|LeumiTech,לאומי
 hapoalim,Bank Hapoalim,בנק הפועלים,banks,,Hapoalim|Poalim,הפועלים
 discount,Israel Discount Bank,בנק דיסקונט,banks,,Discount Bank|Israel Discount,דיסקונט
 mizrahi,Mizrahi Tefahot Bank,מזרחי טפחות,banks,,Mizrahi-Tefahot|Mizrahi Tefahot|בנק מזרחי,מזרחי
-fibi_bank,First International Bank of Israel,הבנק הבינלאומי,banks,fibi_holdings,FIBI Bank|הבינלאומי הראשון,
+fibi_bank,First International Bank of Israel,הבנק הבינלאומי,banks,fibi_holdings,FIBI Bank|הבינלאומי הראשון|בנק הבינלאומי|קבוצת הבינלאומי,
 fibi_holdings,FIBI Holdings,פיבי אחזקות,insurance_finance,,פיבי,
 bank_jerusalem,Bank of Jerusalem,בנק ירושלים,banks,,,
-phoenix,Phoenix Holdings,הפניקס אחזקות,insurance_finance,,Phoenix Insurance|הפניקס ביטוח|הפניקס חברה לביטוח|The Phoenix,הפניקס
+phoenix,Phoenix Holdings,הפניקס אחזקות,insurance_finance,,Phoenix Insurance|הפניקס ביטוח|הפניקס חברה לביטוח|The Phoenix|הפניקס,Phoenix
 harel,Harel Insurance Investments,הראל השקעות,insurance_finance,,Harel Insurance|Harel Investments|הראל ביטוח,הראל|Harel
-clal,Clal Insurance,כלל ביטוח,insurance_finance,,Clal Insurance Enterprises|כלל עסקי ביטוח,
+clal,Clal Insurance,כלל ביטוח,insurance_finance,,Clal Insurance Enterprises|כלל עסקי ביטוח,כלל
 migdal,Migdal Insurance,מגדל ביטוח,insurance_finance,,Migdal Holdings|מגדל החזקות,מגדל|Migdal
 menora,Menora Mivtachim,מנורה מבטחים,insurance_finance,,Menorah Mivtachim,מנורה
-ayalon,Ayalon Insurance,איילון אחזקות,insurance_finance,,איילון ביטוח,
+ayalon,Ayalon Insurance,איילון אחזקות,insurance_finance,,איילון ביטוח,איילון
 altshuler,Altshuler Shaham,אלטשולר שחם,insurance_finance,,,
 max_finance,Max It Finance,מקס איט פיננסים,insurance_finance,,Isracard|ישראכרט|מקס איט,
-tase_exchange,Tel Aviv Stock Exchange,הבורסה לניירות ערך בתל אביב,insurance_finance,,הבורסה לניירות ערך,
+tase_exchange,Tel Aviv Stock Exchange,הבורסה לניירות ערך בתל אביב,insurance_finance,,הבורסה לניירות ערך,הבורסה
 azrieli,Azrieli Group,קבוצת עזריאלי,real_estate,,Azrieli|עזריאלי,
 big,Big Shopping Centers,ביג מרכזי קניות,real_estate,,ביג,BIG
 melisron,Melisron,מליסרון,real_estate,,,
@@ -41,14 +41,14 @@ isramco_negev,Isramco Negev 2,ישראמקו נגב 2,energy_oil_gas,,Isramco,
 paz,Paz Oil,פז נפט,energy_oil_gas,,Paz Retail and Energy|פז חברת הנפט|פז קמעונאות ואנרגיה,פז
 bazan,Bazan Group,בזן,energy_oil_gas,israel_corp,Oil Refineries|בתי זיקוק לנפט|Bazan,
 ratio,Ratio Energies,רציו חיפושי נפט,energy_oil_gas,,Ratio Petroleum|רציו,
-navitas,Navitas Petroleum,נביטס פטרוליום,energy_oil_gas,,Navitas|נביטס,
+navitas,Navitas Petroleum,נביטס פטרוליום,energy_oil_gas,,Navitas|נביטס|נאוויטס,
 energean,Energean,אנרג'יאן,energy_oil_gas,,,
 ormat,Ormat Technologies,אורמת טכנולוגיות,power_renewables,,Ormat|אורמת,
 enlight,Enlight Renewable Energy,אנלייט אנרגיה מתחדשת,power_renewables,,Enlight|אנלייט,
 energix,Energix Renewable Energies,אנרג'יקס,power_renewables,,Energix,
 opc,OPC Energy,או.פי.סי אנרגיה,power_renewables,,OPC|אופיסי,
-doral,Doral Energy,דורל אנרגיה,power_renewables,,Doral,
-nofar,Nofar Energy,נופר אנרג'י,power_renewables,,Nofar,
+doral,Doral Energy,דורל אנרגיה,power_renewables,,Doral|דוראל|דוראל אנרגיה,
+nofar,Nofar Energy,נופר אנרג'י,power_renewables,,Nofar,נופר
 dorad,Dorad Energy,דוראד אנרגיה,power_renewables,,Dorad|דוראד,
 iec,Israel Electric Corporation,חברת החשמל לישראל,power_renewables,,IEC|חברת החשמל,
 nice,NICE Ltd,נייס מערכות,tech,,NICE Systems|NICE|נייס,
@@ -57,7 +57,7 @@ matrix,Matrix IT,מטריקס אי טי,tech,formula,Matrix|מטריקס,
 magic,Magic Software Enterprises,מג'יק תוכנה,tech,formula,Magic Software,
 malam_team,Malam Team,מלם תים,tech,,,
 hilan,Hilan,חילן,tech,,,
-one_software,One Software Technologies,וואן טכנולוגיות תוכנה,tech,formula,וואן תוכנה,
+one_software,One Software Technologies,וואן טכנולוגיות תוכנה,tech,formula,וואן תוכנה|וואן טכנולוגיות,
 ituran,Ituran,איתוראן,tech,,,
 gilat,Gilat Satellite Networks,גילת רשתות לווין,tech,,Gilat|גילת,
 nayax,Nayax,נאייקס,tech,,,
@@ -74,7 +74,7 @@ opko,OPKO Health,אופקו הלת',pharma_health,,Opko|אופקו,
 shufersal,Shufersal,שופרסל,retail_consumer,,,
 rami_levy,Rami Levy Chain Stores,רמי לוי שיווק השקמה,retail_consumer,,Rami Levy|רמי לוי,
 victory,Victory Supermarket Chain,ויקטורי,retail_consumer,,Victory Supermarkets,
-fox,Fox-Wizel,פוקס ויזל,retail_consumer,,Fox Wizel,
+fox,Fox-Wizel,פוקס ויזל,retail_consumer,,Fox Wizel,פוקס
 castro,Castro Model,קסטרו מודל,retail_consumer,,Castro|קסטרו,
 delta_galil,Delta Galil Industries,דלתא גליל,retail_consumer,,Delta Galil,
 alon_blue_square,Alon Blue Square Israel,אלון בלו סקוור ישראל,retail_consumer,,Blue Square|בלו סקוור,
@@ -91,7 +91,7 @@ bezeq,Bezeq The Israel Telecommunication Corp,בזק,telecom_media,,Bezeq,
 partner,Partner Communications,פרטנר תקשורת,telecom_media,,Partner Communications|פרטנר,Partner
 cellcom,Cellcom Israel,סלקום ישראל,telecom_media,,Cellcom|סלקום,
 shikun_binui,Shikun & Binui,שיכון ובינוי,construction_infra,,Shikun and Binui,
-ashtrom_group,Ashtrom Group,קבוצת אשטרום,construction_infra,,,
+ashtrom_group,Ashtrom Group,קבוצת אשטרום,construction_infra,,אשטרום,
 electra,Electra Ltd,אלקטרה,construction_infra,,,
 icl,ICL Group,איי.סי.אל,industry_materials,israel_corp,ICL|Israel Chemicals|כיל,
 hadera_paper,Hadera Paper,נייר חדרה,industry_materials,,,
