@@ -67,6 +67,11 @@ def create_app(store: Store, cfg: dict, summarizer: summarize.Summarizer | None 
         with lock:
             return jsonify(rows=store.highlighted_rows())
 
+    @app.get("/api/search")
+    def search():
+        with lock:
+            return jsonify(rows=store.search_rows(request.args.get("q", "")))
+
     @app.get("/api/archive")
     def archive_list():
         with lock:
