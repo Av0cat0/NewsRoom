@@ -5,6 +5,7 @@ README.md describes what everything does; this file is only what is easy to get 
 
 ## Working here
 - Branch, then pull request. `main` is protected. Merge or deploy only when the owner asks for it.
+- After opening a pull request, and after each push to it: `python tools/review_pr.py <number>` (a few minutes; run it in the background).
 - Before a pull request: `python -m pytest -q` and `python -m ruff check .`. To save time, run `tests/test_portfolio_*.py` and the rest side by side.
 - A bug fix comes with a test that failed before it.
 - Tests never use the network: fakes are in `tests/conftest.py` and `tests/portfolio_fakes.py`.
