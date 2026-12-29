@@ -47,13 +47,14 @@ Report:
 - security: secrets or personal data in the code (the repository is public), text from feeds or sites that reaches innerHTML,
   SQL, a command or a file path, a local endpoint that another website could call, data sent out that should stay here
 - a rule of the project that is broken (below)
+- a changed library in `newsroom/static/vendor` (nobody edits those by hand), or a lock file that changed without its `requirements*.txt`
 - a test that cannot fail, or a check that was weakened to make the change pass
 
 Do not report style, wording, missing comments, ideas for later, or problems that were there before.
 Check each finding in the code before you report it. An empty list is a good answer when there is nothing.
 
 `severity`: `important` blocks the merge, so use it only for something that must be fixed first. Everything else is `minor`.
-`file` is the path without `code/`; `line` is a line in the new version of the file. `problem` says what is wrong in one or two plain
+`file` is the path without `code/`; `line` is the line in that file under `code/`, not in the diff: look it up. `problem` says what is wrong in one or two plain
 sentences; `when` gives the input or situation that shows it. `summary` is one or two sentences about the change as a whole.
 Never copy a secret or personal detail into your answer: say where it is.
 
@@ -90,10 +91,22 @@ def unpack(pr: dict, folder: Path) -> None:
     base, head = f"refs/remotes/origin/{pr['baseRefName']}", pr["headRefOid"]
     run("git", "fetch", "--quiet", "origin", f"+refs/heads/{pr['baseRefName']}:{base}", f"refs/pull/{pr['number']}/head")
     diff = run("git", "diff", "--no-ext-diff", "--no-textconv", f"{base}...{head}", "--", ".", *SKIP)
+    changed, shown = (set(run("git", "diff", "--name-only", f"{base}...{head}", "--", ".", *skip).splitlines()) for skip in ([], SKIP))
+    if hidden := sorted(changed - shown):       # too long to read, but a change to them must not go unnoticed
+        diff = "Also changed, but not shown here (libraries and lock files):\n" + "".join(f"  {f}\n" for f in hidden) + "\n" + diff
     (folder / "change.diff").write_text(diff, encoding="utf-8")
     tar = subprocess.run(["git", "archive", "--format=tar", head], cwd=ROOT, capture_output=True, check=True).stdout
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         t.extractall(folder / "code", filter="data")
+
+
+def check_lines(result: dict, code: Path) -> None:
+    """A line past the end of the file is a mistake of the reviewer: show the file alone. Line 0 means "no line"."""
+    for f in result["findings"]:
+        path = (code / f["file"]).resolve()
+        inside = path.is_relative_to(code.resolve()) and path.is_file()
+        if not inside or not 0 < f["line"] <= len(path.read_bytes().splitlines()):
+            f["line"] = 0
 
 
 def command(claude: str, model: str) -> list[str]:
@@ -147,7 +160,7 @@ def comment(result: dict, sha: str, model: str) -> str:
     head = f"{blocking} to fix before merging" if blocking else "nothing that blocks the merge"
     lines = [f"### Automatic review: {head}", "", plain(result["summary"]), ""]
     for f in findings:
-        lines += [f"- **{f['severity'].capitalize()}**, {plain(f['file'])}, line {f['line']}: {plain(f['problem'])}", f"  *When:* {plain(f['when'])}"]
+        lines += [f"- **{f['severity'].capitalize()}**, {plain(f['file'])}{f", line {f['line']}" if f["line"] else ""}: {plain(f['problem'])}", f"  *When:* {plain(f['when'])}"]
     lines += ["", f"Written by Claude ({plain(model)}) in a separate session on the owner's computer, for commit {sha[:7]}. It can be wrong."]
     return "\n".join(lines)
 
@@ -164,6 +177,7 @@ def review(number: int, model: str, dry_run: bool) -> int:
         with tempfile.TemporaryDirectory(prefix="newsroom-review-") as tmp:
             unpack(pr, Path(tmp))
             result = ask(Path(tmp), model)
+            check_lines(result, Path(tmp) / "code")
         text = comment(result, pr["headRefOid"], model)
         print(text)
         blocking = sum(f["severity"] == "important" for f in result["findings"])
@@ -192,6 +206,8 @@ def main() -> int:
     ap.add_argument("--accept", metavar="REASON", help="pass the check despite the findings; only when the owner says so")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
+    if args.accept is not None and not args.accept.strip():
+        ap.error("--accept needs a reason")
     try:
         return accept(args.number, args.accept) if args.accept else review(args.number, args.model, args.dry_run)
     except (NotReviewed, OSError, subprocess.SubprocessError, tarfile.TarError) as exc:

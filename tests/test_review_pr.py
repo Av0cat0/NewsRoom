@@ -97,6 +97,28 @@ def test_the_reviewer_can_only_read_and_gets_no_keys(monkeypatch):
     assert not {"ANTHROPIC_API_KEY", "GH_TOKEN", "TASE_KEY", "SMTP_PASSWORD"} & set(rv.environment()) and "PATH" in {k.upper() for k in rv.environment()}
 
 
+def test_a_line_that_does_not_exist_is_left_out(tmp_path):
+    (tmp_path / "a.py").write_text("one\ntwo\n", encoding="utf-8")
+    result = {"summary": "x", "findings": [{**BUG, "file": f, "line": n} for f, n in (("a.py", 2), ("a.py", 3), ("gone.py", 1), ("../a.py", 1))]}
+    rv.check_lines(result, tmp_path)
+    assert [f["line"] for f in result["findings"]] == [2, 0, 0, 0]
+    assert "a.py, line 2:" in rv.comment(result, "c" * 40, "sonnet") and "line 0" not in rv.comment(result, "c" * 40, "sonnet")
+
+
+def test_libraries_and_lock_files_are_named_although_they_are_not_shown(tmp_path, monkeypatch):
+    def run(*cmd, stdin=None):
+        if "--name-only" in cmd:
+            return "newsroom/web.py\n" + ("" if rv.SKIP[0] in cmd else "requirements.lock\n")
+        return "DIFF" if cmd[1] == "diff" else ""
+    empty = rv.io.BytesIO()
+    rv.tarfile.open(fileobj=empty, mode="w").close()
+    monkeypatch.setattr(rv, "run", run)
+    monkeypatch.setattr(rv.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": empty.getvalue()}))
+    rv.unpack(PR, tmp_path)
+    text = (tmp_path / "change.diff").read_text(encoding="utf-8")
+    assert "requirements.lock" in text and "newsroom/web.py" not in text and text.endswith("DIFF")
+
+
 def test_text_in_a_comment_stays_text():
     text = rv.comment({"summary": "<img src=x> @someone ![a](https://evil.example/x)", "findings": [{**BUG, "problem": "line\n\n# big `code`"}]}, "b" * 40, "sonnet")
     assert "<img" not in text and "@someone" not in text and "](" not in text.replace("\\](", "") and "https://" not in text and "\n# big" not in text
