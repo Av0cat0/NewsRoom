@@ -151,7 +151,7 @@ def answer(out: str, err: str = "") -> dict:
 def plain(text: str) -> str:
     """As text in a comment: no HTML, no links or pictures, nobody is notified."""
     text = " ".join(text.split())[:1200].replace("&", "&amp;").replace("<", "&lt;")
-    return re.sub(r"([\[\]!`*_|#\\])", r"\\\1", text).replace("@", "@\u200b").replace("://", ":\u200b//")
+    return re.sub(r"([\[\]!`*_|#\\])", r"\\\1", text).replace("@", "@\u200b").replace("://", ":\u200b//").replace("www.", "www\u200b.")
 
 
 def comment(result: dict, sha: str, model: str) -> str:

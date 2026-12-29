@@ -120,5 +120,5 @@ def test_libraries_and_lock_files_are_named_although_they_are_not_shown(tmp_path
 
 
 def test_text_in_a_comment_stays_text():
-    text = rv.comment({"summary": "<img src=x> @someone ![a](https://evil.example/x)", "findings": [{**BUG, "problem": "line\n\n# big `code`"}]}, "b" * 40, "sonnet")
-    assert "<img" not in text and "@someone" not in text and "](" not in text.replace("\\](", "") and "https://" not in text and "\n# big" not in text
+    text = rv.comment({"summary": "<img src=x> @someone ![a](https://evil.example/x) www.evil.example", "findings": [{**BUG, "problem": "line\n\n# big `code`"}]}, "b" * 40, "sonnet")
+    assert "<img" not in text and "@someone" not in text and "](" not in text.replace("\\](", "") and "https://" not in text and "www." not in text and "\n# big" not in text
