@@ -51,8 +51,8 @@ A comment by anyone other than the owner is information, not an approval.
 | 2 | Live service in its own folder, with `deploy.ps1` and automatic return to the previous version | Built 2026-12-27 |
 | 3 | Evals: 280 real headlines with the right companies, scored on every pull request. Fault injection: every news and price source fails in 12 ways in the tests, and the gate is tested by breaking matching rules on purpose | Built 2026-12-27; the owner decided the unclear answers 2026-12-28 |
 | 3b | Improve the matching itself, using the score: 222 of 280 headlines right before, 279 after, with Isracard as its own company | Built 2026-12-29 |
-| 3c | The same kind of set for the buy / avoid / watch advice: 359 headlines, average 55.5% at the start | Built 2026-12-29, with the rules of the owner |
-| 3d | Improve the advice itself, using the score: two of three "buy" suggestions in the set are wrong | Proposed, next |
+| 3c | The same kind of set for the buy / avoid / watch advice: 359 headlines, average 55.5% at the start (841 since step 3d) | Built 2026-12-29, with the rules of the owner |
+| 3d | Improve the advice itself: on 210 headlines it had never seen, the average went from 46% to 64%, and wrong "buy" suggestions from 11 of 14 to 5 of 24 | Built 2026-12-29 |
 | 4 | Agent review on every pull request through GitHub (`/install-github-app`) | Proposed |
 | 5 | A daily check of the news and price sources that opens an issue when one breaks | Proposed |
 
@@ -69,7 +69,8 @@ to make its own change pass: a corrected answer is the owner's decision and goes
 
 `evals/advice.csv` does the same for the advice of the built-in rules (not for advice written by Claude). The answer is what the headline says,
 never what the price did later: `buy` for clearly good news about a listed company or a market, `avoid` for clearly bad news, `watch` for
-everything else. The score is the average of the three shares, because always saying "watch" would otherwise score 75%.
+everything else. The score is the average of the three shares, because always saying "watch" would otherwise score 78%. A change is also blocked when wrong "buy" suggestions grow more than right ones.
+The rules were tuned on this set, so its score is far higher than on new stories: measure a change on fresh headlines, judged before the change runs on them.
 An agent proposed the answers without looking at the app's advice, by these rules of the owner (2026-12-29):
 - Layoffs at a listed company: `avoid`.
 - A private company raising money: `watch`. When it is not certain that the company is private: `buy`.

@@ -1,9 +1,9 @@
 """Turn a news item into a suggested action ('consider buying NVDA and tech ETFs').
 
 Two engines behind one `Advisor`:
-  * RulesAdvisor - always available. Event type + a small positive/negative word list decide the direction;
-    data/instruments.yaml maps companies and sectors to tickers and ETFs. Cheap and predictable, but it only
-    reads the headline's wording - it cannot know that "returns as CEO" is good news for *this* company.
+  * RulesAdvisor - always available. newsroom/reading.py decides whether the headline is good or bad news;
+    data/instruments.yaml maps companies and sectors to tickers and ETFs. It says "buy" or "avoid" only about a
+    company or market that the headline names and that can be traded. Measured by evals/score_advice.py.
   * LlmAdvisor   - used when ANTHROPIC_API_KEY is set (config advice.llm: auto). Claude reads the headline and
     the linked companies/sectors and answers in a fixed JSON shape. Falls back to the rules on any failure.
 
@@ -19,6 +19,7 @@ from pathlib import Path
 
 import yaml
 
+from .reading import read
 from .universe import norm
 
 log = logging.getLogger("newsroom.advisor")
@@ -63,66 +64,83 @@ class Instruments:
         except FileNotFoundError:
             log.warning("No instruments file at %s - advice will carry no tickers.", path)
         self.companies = {norm(k): v for k, v in (d.get("companies") or {}).items()}
+        # names as headlines write them -> a key of `companies`
+        self.names = [(re.compile(rf"(?<![א-תa-z0-9])[ובלמש]{{0,2}}{re.escape(norm(k))}s?(?![א-תa-z0-9])"), k, norm(v))
+                      for k, v in (d.get("names_in_headlines") or {}).items()]
         self.sector_etfs = d.get("sector_etfs") or {}
         self.israel_broad = d.get("israel_broad") or []
 
     def company(self, c: dict) -> dict | None:
         return self.companies.get(norm(c.get("id", ""))) or self.companies.get(norm(c.get("name", "")))
 
+    def named(self, title: str) -> list[dict]:
+        """Well-known companies that the headline names, also when the linker does not know them."""
+        low, out = norm(title), {}
+        for rx, name, key in self.names:
+            if key in self.companies and rx.search(low):
+                out.setdefault(key, {"id": key, "name": name, "relation": "direct"})
+        return list(out.values())
+
     def etfs(self, sector_id: str, n: int = 2) -> list[dict]:
         return list(self.sector_etfs.get(sector_id, []))[:n]
 
 
 # ---- rules ---------------------------------------------------------------------------------------
-_POS = re.compile(
-    r"\b(?:jumps?|surges?|soars?|rall(?:y|ies)|records?|beats?|upgrad\w+|approv\w+|wins?|won|awarded|contracts?|"
-    r"profit\w*|dividends?|buybacks?|breakthrough|partnership|expands?|reinstated|comeback)\b"
-    r"|(?<![א-ת])(?:זינק\w*|מזנק\w*|שיא|אישור|אושר\w*|זכ(?:ה|תה|ייה|ו)\b|רווח\w*|דיבידנד|חוזה|הסכם|פריצת דרך|חוזר\w* לתפקיד)",
-    re.I)
-_NEG = re.compile(
-    r"\b(?:plunges?|falls?|drops?|slumps?|tumbles?|sinks?|probe|investigat\w+|lawsuits?|sued|fraud|downgrad\w+|"
-    r"halts?|halted|delays?|delayed|cancel\w+|postpon\w+|loss(?:es)?|layoffs?|cuts?|resigns?|steps? down|fired|"
-    r"warning|recall|bankrupt\w*|default\w*)\b"
-    r"|(?<![א-ת])(?:צונח\w*|קורס\w*|ירידה|ירידות|נופל\w*|חקירה|תביעה|הפסד\w*|נדח\w*|בוטל\w*|פיטורי\w*|מפטר\w*|התפטר\w*|"
-    r"אזהרה|חדלות|הסדר חוב)", re.I)
-_CEO_BACK = re.compile(r"\bCEO\b.{0,40}\b(?:returns?|back|reinstated|comeback)\b|\b(?:returns?|back)\b.{0,20}\bas CEO\b"
-                       r"|חוזר\w* לתפקיד|חוזר\w* לנהל", re.I)
+_CEO_BACK = re.compile(r"^(?!.*\bCFO\b).*(?:\bCEO\b.{0,40}\b(?:returns?|back|reinstated|comeback)\b|\b(?:returns?|back)\b.{0,20}\bas CEO\b"
+                       r"|חוזר\w* לתפקיד|חוזר\w* לנהל)", re.I)
 _CEO_OUT = re.compile(r"\bCEO\b.{0,40}\b(?:resigns?|steps? down|ousted|fired|quits?|departs?)\b|"
                       r"(?:מנכ\"?ל|מנכל)\w* .{0,30}(?:מתפטר|פורש|הודח)", re.I)
 
-# event -> (label, base direction score, default-action override, rationale, risks)
-_EVENTS: dict[str, tuple[str, int, str | None, str, str]] = {
-    "exit_acquisition": ("M&A / exit", 1, "watch",
+# event -> (label, rationale, risks)
+_EVENTS: dict[str, tuple[str, str, str]] = {
+    "exit_acquisition": ("M&A / exit",
         "Takeover news usually re-rates the target towards the offer price and lifts listed peers on read-across; "
         "the acquirer often dips on announcement. Work out which side the named company is on and the premium before acting.",
         "The deal may fall through or already be in the price; regulatory approval and financing risk."),
-    "ipo": ("IPO / listing", 1, "watch",
+    "ipo": ("IPO / listing",
         "A large IPO is a pricing benchmark for the whole sector and often pulls peers up (or down, if it prices badly). "
         "A new listing itself usually trades erratically at first - watching the debut is cheaper than chasing it.",
         "Hot IPOs can price rich and fade; read-across to peers is a sentiment effect, not earnings."),
-    "funding_round": ("Funding round", 1, None,
+    "funding_round": ("Funding round",
         "Fresh capital signals investor appetite for the sector and gives the company runway; it nudges sentiment "
         "for listed peers rather than moving them much.",
         "Private-company news rarely moves listed stocks; valuations in rounds may not carry over."),
-    "market_entry": ("Market entry / expansion", 1, None,
+    "market_entry": ("Market entry / expansion",
         "Expansion into a new market or customer supports revenue growth, but the effect depends on size relative to the business.",
         "Announcements are cheap; wait for contracts or revenue to confirm."),
-    "phase_change": ("Phase change", 0, None,
+    "phase_change": ("Phase change",
         "Leadership, profitability or strategy changes can reset expectations; direction depends on the specifics.",
         "Headlines about people and pivots are noisy; check the company's own filing."),
-    "distress": ("Distress", -2, None,
+    "distress": ("Distress",
         "Layoffs, restructuring or debt trouble signal weakness for the company and sometimes its sector; avoid catching a falling knife.",
         "Sharp moves can overshoot - distressed names also rebound on rescue news."),
-    "public_offering": ("TASE offering", 0, "watch",
+    "public_offering": ("TASE offering",
         "A share offering dilutes existing holders and often pressures the price short-term; a bond offering is a yield "
         "opportunity if you like the issuer's credit. Read the prospectus terms.",
         "Pricing and demand are uncertain until the book closes."),
-    "vc_fund": ("VC fund activity", 1, None,
+    "vc_fund": ("VC fund activity",
         "New venture capital raises mean more money chasing deals, which supports startup valuations and exits.",
         "Indirect effect only."),
-    "general_news": ("News", 0, None,
+    "general_news": ("News",
         "No clear trading catalyst in the wording - treat it as context for the companies and sectors it touches.",
         "Low-information headline."),
+}
+
+
+# what the headline said -> the same three texts, when they are better than the event's own
+_WHY: dict[str, tuple[str, str, str]] = {
+    "ceo_back": ("Leadership return", "A returning CEO usually signals continuity and a fix for whatever prompted the change; markets tend to "
+                 "read it as a mild positive.",
+                 "The reaction depends on why the change happened; the news may already be in the price."),
+    "ceo_out": ("Leadership exit", "An unplanned CEO departure creates uncertainty about strategy and execution until a successor is named.",
+                "Headlines about people are noisy; check the company's own filing."),
+    "buys": ("Acquisition", "The company is buying another one, which can add growth. This is about the buyer, not the company being bought.",
+             "Buyers often dip on the announcement, may overpay, and the deal can still fall through."),
+    "buyback": ("Share buyback", "The company buys back its own shares, which supports the price and signals that management finds it low.",
+                "A buyback after a sharp fall does not fix what caused the fall."),
+    "layoffs": ("Layoffs", "Job cuts usually mean weaker demand or pressure on costs.", "Markets sometimes welcome the savings."),
+    "raises": ("Funding", "Fresh capital gives the company room to grow. It is not certain from the headline that its shares can be bought.",
+               "Check that the company is listed before anything else."),
 }
 
 
@@ -131,55 +149,69 @@ class RulesAdvisor:
         self.inst = instruments
 
     def advise(self, n: NewsItem) -> Advice:
-        label, base, override, rationale, risks = _EVENTS.get(n.event_type, _EVENTS["general_news"])
-        pos, neg = len(_POS.findall(n.title)), len(_NEG.findall(n.title))
-        ceo_back, ceo_out = bool(_CEO_BACK.search(n.title)), bool(_CEO_OUT.search(n.title))
-        score = base + min(pos, 2) - min(neg, 2) + (2 if ceo_back else 0) - (2 if ceo_out else 0)
+        label, rationale, risks = _EVENTS.get(n.event_type, _EVENTS["general_news"])
+        said = read(n.title)
+        tone, why = said.tone, said.why
+        ceo_back = bool(_CEO_BACK.search(n.title)) and tone in ("good", "none")
+        ceo_out = bool(_CEO_OUT.search(n.title)) and tone in ("bad", "none")
         if ceo_back:
-            label, rationale = "Leadership return", ("A returning CEO usually signals continuity and a fix for whatever "
-                                                      "prompted the change; markets tend to read it as a mild positive.")
-            risks = "The reaction depends on why the change happened; the news may already be in the price."
+            tone, why = "good", "ceo_back"
         elif ceo_out:
-            label, rationale = "Leadership exit", ("An unplanned CEO departure creates uncertainty about strategy and "
-                                                   "execution until a successor is named.")
-        direction = "bullish" if score >= 1 else "bearish" if score <= -1 else "neutral"
+            tone, why = "bad", "ceo_out"
+        label, rationale, risks = _WHY.get(why, (label, rationale, risks))
 
         direct = [c for c in n.companies if c.get("relation") == "direct"]
+        known = {(self.inst.company(c) or {}).get("symbol") for c in direct}
+        direct += [c for c in self.inst.named(n.title) if self.inst.company(c).get("symbol") not in known or self.inst.company(c).get("private")]
+        # Nothing to buy or avoid when the headline is about a private company or names nobody. A company the app does not
+        # know still counts, unless the wording shows that it is private (the owner's rule: not certain means yes).
+        private = [bool((self.inst.company(c) or {}).get("private")) for c in direct]
+        listed = any(self.inst.company(c) and not p for c, p in zip(direct, private, strict=True))
+        # in a purchase or layoffs, "startup" usually describes somebody else
+        unknown_ok = said.business and (not all(private) if private else not said.unnamed)
+        tradable = said.market or listed or (unknown_ok and (why in ("buys", "layoffs") or not said.private))
+        direction = {"good": "bullish", "bad": "bearish"}.get(tone, "neutral") if tradable or tone == "bad" else "neutral"
+
         sectors = [s for s in n.sectors if s.get("relation") == "direct"] or n.sectors
         instruments: list[dict] = []
         subject = ""
-        verb = {"bullish": "buy", "bearish": "avoid", "neutral": "watch"}[direction]
-        if override and verb == "buy":
-            verb = override
+        verb = {"bullish": "buy", "bearish": "avoid", "neutral": "watch"}[direction] if tradable else "watch"
+        if why == "buys":  # the buyer first: it is the one with a known share
+            direct.sort(key=lambda c: not (self.inst.company(c) or {}).get("symbol"))
         for c in direct[:3]:
             info = self.inst.company(c)
             subject = subject or c["name"]
             if info and info.get("private"):
                 for sym in info.get("proxies", []):
+                    if any(i["symbol"] == sym for i in instruments):
+                        continue
                     instruments.append({"symbol": sym, "name": f"{sym} (listed exposure; {c['name']} is private)",
                                         "kind": "stock", "action": "watch", "market": ""})
             elif info:
                 instruments.append({"symbol": info["symbol"], "name": c["name"], "kind": "stock",
                                     "action": verb, "market": info.get("market", "")})
             else:
-                instruments.append({"symbol": "", "name": c["name"], "kind": "stock", "action": verb, "market": ""})
-        etf_action = "buy" if direction == "bullish" and not override else "watch"
+                # in a purchase, a name without a known share is usually the company being bought
+                instruments.append({"symbol": "", "name": c["name"], "kind": "stock", "action": "watch" if why == "buys" and len(direct) > 1 else verb,
+                                    "market": ""})
+        etf_action = "watch"  # one company's news is no reason to buy or avoid a whole fund
         for s in sectors[:2]:
-            subject = subject or s["name"]
+            if verb == "watch":
+                subject = subject or s["name"]
             for e in self.inst.etfs(s.get("id", "")):
                 if not any(i["symbol"] == e.get("symbol", "") and i["name"] == e["name"] for i in instruments):
                     instruments.append({"symbol": e.get("symbol", ""), "name": e["name"], "kind": "etf",
                                         "action": etf_action, "market": ""})
         instruments = instruments[:6]
 
-        if not n.companies and not n.sectors:
-            subject = "the market"
-        action = verb if instruments or direction == "neutral" else "watch"
-        tickers = ", ".join(i["symbol"] or i["name"] for i in instruments[:4])
+        if not subject:
+            subject = "the company in the headline" if tone in ("good", "bad") and not said.market else "the market"
+        action = verb
+        tickers = ", ".join(i["symbol"] or i["name"] for i in [i for i in instruments if i["action"] == verb][:4])
         what = {"buy": "consider buying", "avoid": "avoid / reduce", "watch": "watch"}.get(action, action)
         headline = f"{direction.capitalize()} on {subject or 'the sector'} - {label.lower()}"
         headline += f"; {what} {tickers}" if tickers else ""
-        confidence = 0.3 + (0.1 if direct else 0) + (0.1 if (pos or neg or ceo_back or ceo_out) else 0)
+        confidence = 0.3 + (0.1 if direct else 0) + (0.1 if tone in ("good", "bad") else 0)
         if n.event_type in ("exit_acquisition", "ipo", "distress") and direct:
             confidence += 0.05
         return Advice(action, direction, headline, instruments, rationale, risks, "days-weeks",

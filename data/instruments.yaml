@@ -71,11 +71,57 @@ companies:
   "palo alto networks": {symbol: PANW, market: Nasdaq}
   crowdstrike:     {symbol: CRWD, market: Nasdaq}
   snowflake:       {symbol: SNOW, market: NYSE}
+  playtika:        {symbol: PLTK, market: Nasdaq}
+  sap:             {symbol: SAP,  market: NYSE}
+  oracle:          {symbol: ORCL, market: NYSE}
+  marvell:         {symbol: MRVL, market: Nasdaq}
   # --- Not tradable: advice points at the listed investors / peers instead ---
   anthropic:       {private: true, proxies: [AMZN, GOOGL]}
   "אנתרופיק":      {private: true, proxies: [AMZN, GOOGL]}
   openai:          {private: true, proxies: [MSFT]}
   wiz:             {private: true, proxies: [GOOGL]}
+  "moon active":   {private: true}
+
+# How headlines write companies that data/universe.csv does not have -> a key above.
+names_in_headlines:
+  nvidia: nvidia
+  "אנבידיה": nvidia
+  "palo alto": palo alto networks
+  "פאלו אלטו": palo alto networks
+  crowdstrike: crowdstrike
+  "קראודסטרייק": crowdstrike
+  "check point": check point
+  "צק פוינט": check point
+  cyberark: cyberark
+  "סייברארק": cyberark
+  wix: wix
+  "monday com": monday.com
+  "מאנדיי": monday.com
+  mobileye: mobileye
+  "מובילאיי": mobileye
+  playtika: playtika
+  "פלייטיקה": playtika
+  google: google
+  "גוגל": google
+  amazon: amazon
+  "אמזון": amazon
+  microsoft: microsoft
+  "מיקרוסופט": microsoft
+  "אפל": apple
+  tesla: tesla
+  "טסלה": tesla
+  intel: intel
+  "אינטל": intel
+  sap: sap
+  oracle: oracle
+  "אורקל": oracle
+  marvell: marvell
+  "מארוול": marvell
+  openai: openai
+  anthropic: anthropic
+  "אנתרופיק": "אנתרופיק"
+  "moon active": moon active
+  "מון אקטיב": moon active
 
 # Sector -> funds that give diversified exposure. US-listed tickers are real; the TASE entries are index
 # trackers described generically because the fund names/tickers change - pick the one your broker offers.

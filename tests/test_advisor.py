@@ -35,10 +35,42 @@ def test_bad_news_is_not_a_buy(app):
     assert layoffs.direction == "bearish"
 
 
-def test_deal_news_watches_rather_than_buys(app):
+def test_the_buyer_in_a_deal_is_a_buy_and_a_deal_that_is_only_considered_is_not(app):
     adv = rules(app).advise(item("Google to acquire Wiz for $32 billion", "exit_acquisition",
                                  [{"id": "news_wiz", "name": "Wiz", "relation": "direct"}], [TECH]))
-    assert adv.action == "watch"                       # cannot tell target from acquirer from a headline
+    assert adv.action == "buy"                         # the owner's rule, 2026-12-29
+    by_name = {i["symbol"]: i["action"] for i in adv.instruments if i["kind"] == "stock"}
+    assert by_name["GOOGL"] == "buy"
+    maybe = rules(app).advise(item("Google in talks to acquire Wiz for $32 billion", "exit_acquisition"))
+    assert maybe.action == "watch"
+
+
+def test_no_buy_without_something_to_buy(app):
+    for title in ("Israeli startup Acme raises $20 million Seed", "Anthropic revenue doubles", "The next talent won't come from here"):
+        assert rules(app).advise(item(title, "funding_round", sectors=[TECH])).action == "watch", title
+
+
+def test_the_text_names_the_company_it_is_about(app):
+    target = {"id": "news_decart", "name": "Decart", "relation": "direct"}
+    adv = rules(app).advise(item("Amazon acquires Decart for $7.5 billion", companies=[target], sectors=[TECH]))
+    assert "buying AMZN" in adv.headline and "Decart" not in adv.headline
+    unknown = rules(app).advise(item("Spotify lays off 5% of its workforce", sectors=[TECH]))
+    assert unknown.action == "avoid" and "the company in the headline" in unknown.headline and "QQQ" not in unknown.headline
+    assert all(i["action"] == "watch" for i in unknown.instruments)
+
+
+def test_the_rules_of_the_owner(app):
+    teva = [{"id": "teva", "name": "Teva", "relation": "direct"}]
+    for title, action in {
+        "טבע מפטרת 150 עובדים": "avoid",
+        "Teva approves $500 million share buyback after a 45% drop": "buy",
+        "הרווח של טבע זינק ב-42%, אך היא תפטר עובדים": "watch",
+        "Teva raises $300 million": "buy",
+        "טבע תנפיק מניות בהנחה של 7% על מחיר השוק": "watch",
+        "טבע בוחנת רכישת חברה": "watch",
+        "הרווח הנקי של טבע צנח ב-40%": "avoid",
+    }.items():
+        assert rules(app).advise(item(title, companies=teva)).action == action, title
 
 
 def test_private_company_points_at_listed_exposure(app):
