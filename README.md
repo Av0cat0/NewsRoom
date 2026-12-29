@@ -204,6 +204,7 @@ None of it is needed to run the app. The app's own optional Claude features are 
 | [CLAUDE.md](CLAUDE.md) | Rules and traps, read at the start of every session |
 | [docs/SDLC.md](docs/SDLC.md) | The steps from idea to live, what needs the owner's word, the roadmap |
 | [evals/](evals/score.py) | 280 real headlines with the right companies; a change that gets fewer right is blocked |
+| [evals/score_advice.py](evals/score_advice.py) | 359 real headlines with the right advice (buy, avoid or watch); a change that makes the advice fit less often is blocked |
 | [tests/test_faults.py](tests/test_faults.py) | Makes every outside source fail on purpose |
 | [tests/test_toolkit.py](tests/test_toolkit.py) | Fails when a skill, agent, hook or workflow is missing from this section, or a skill breaks the format rules |
 | [ci.yml](.github/workflows/ci.yml) | Runs `tests`, `evals`, `lint` and `secrets` on every pull request; `main` accepts nothing else |
