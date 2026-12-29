@@ -57,5 +57,10 @@ def test_the_ordinary_word_is_not_a_company(found, text):
     assert found(text) == set()
 
 
+def test_isracard_is_not_max(found):
+    assert found("ישראכרט תרכוש את בנק וואן זירו") == {"isracard"}
+    assert found("מקס איט פיננסים מציגה רבעון חזק") == {"max_finance"}
+
+
 def test_ashtrom_properties_is_not_also_the_group(found):
     assert found("אשטרום נכסים מכרה בניין") == {"ashtrom_properties"}

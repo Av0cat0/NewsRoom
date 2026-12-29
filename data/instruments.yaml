@@ -9,6 +9,7 @@ companies:
   hapoalim:     {symbol: POLI,  market: TASE}
   discount:     {symbol: DSCT,  market: TASE}
   mizrahi:      {symbol: MZTF,  market: TASE}
+  isracard:     {symbol: ISCD,  market: TASE}
   phoenix:      {symbol: PHOE,  market: TASE}
   harel:        {symbol: HARL,  market: TASE}
   clal:         {symbol: CLIS,  market: TASE}
