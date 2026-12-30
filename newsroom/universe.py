@@ -66,7 +66,7 @@ _EVERYDAY = {
     "איילון": Everyday("ובלמש", not_after="נתיבי|בנתיבי|כביש|נתיב|עמק", needs="ביטוח|פוליס|פנסי|גמל|אלטשולר", never_with="מפגינ|הפגנ|מהומ|נחסמ|חסימ|עצורים|צמיגים"),
     "מגדל": Everyday("ולמש", not_before="היוקרה|יוקרה|בן |של |מגורים|מגוריו|משרדים|חדש|חמישי|המים|העמק|[0-9]",
                      needs=f"{_INSURANCE}|השכר|מנכל", or_company=True),
-    "כלל": Everyday("ול", not_after="בדרך|דרך|מן|ללא", not_before="לא|ה[א-ת]|לה[א-ת]|עובדי|ישראל|אזרחי|תושבי|וכלל",
+    "כלל": Everyday("ול", not_after="בדרך|דרך|מן|ללא", not_before="לא|המשק|הציבור|האוכלוס|העובדים|התושבים|האזרחים|הענף|החברות|הבנקים|הישראלים|לה[א-ת]|עובדי|ישראל|אזרחי|תושבי|וכלל",
                     needs=f"ביטוח|{_RESULTS}|{_DEALS}", or_company=True),
     "phoenix": Everyday(not_before="suns|arizona", needs=r"insur|profit|stake|valuation|shares|\bnis\b", never_with="arizona"),
     # property and energy

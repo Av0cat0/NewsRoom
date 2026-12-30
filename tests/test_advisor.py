@@ -45,6 +45,10 @@ def test_the_buyer_in_a_deal_is_a_buy_and_a_deal_that_is_only_considered_is_not(
     assert maybe.action == "watch"
 
 
+def test_a_dark_future_is_not_apple(app):
+    assert app.advisor.inst.named("עתיד אפל לשוק הדירות") == []
+
+
 def test_no_buy_without_something_to_buy(app):
     for title in ("Israeli startup Acme raises $20 million Seed", "Anthropic revenue doubles", "The next talent won't come from here"):
         assert rules(app).advise(item(title, "funding_round", sectors=[TECH])).action == "watch", title
