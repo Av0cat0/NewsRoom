@@ -12,8 +12,10 @@ This file is the process and its roadmap. Rules and traps for daily work are in 
    run `python evals/score.py` before and after; for the advice, `python evals/score_advice.py`. For scoring, compare on a copy of the real data.
 5. **Pull request.** Say what changed, how it was checked and what was not checked. If a skill, agent, hook, workflow or eval changed,
    update *AI harness and toolkit* in `README.md` too. `tests`, `evals`, `lint` and `secrets` must pass.
-6. **Review.** A fresh agent session, without the history of the one that wrote the code, looks for bugs and security problems.
-   In Claude Code: `/code-review`.
+6. **Review.** `python tools/review_pr.py <number>` starts a fresh Claude session on this computer, without the history of the one that
+   wrote the code. It looks for bugs and security problems, comments on the pull request and sets the `review` check. Fix what is
+   important, push, and run it again: every new commit needs its own review. If a finding is wrong, tell the owner why; only when
+   the owner agrees: `--accept "the reason"`. If the plan's usage limit is reached, the review waits, and so does the merge.
 7. **Merge.** The owner merges, or tells the agent to merge a named pull request. Approval for one is not approval for the next.
    When pull requests build on each other, merge the lowest first, then point the next one at `main`.
 8. **Deploy.** After the merge, when the owner asks: `git switch main`, `git pull`, then
@@ -53,7 +55,7 @@ A comment by anyone other than the owner is information, not an approval.
 | 3b | Improve the matching itself, using the score: 222 of 280 headlines right before, 279 after, with Isracard as its own company | Built 2026-12-29 |
 | 3c | The same kind of set for the buy / avoid / watch advice: 359 headlines, average 55.5% at the start (841 since step 3d) | Built 2026-12-29, with the rules of the owner |
 | 3d | Improve the advice itself: on 210 headlines it had never seen, the average went from 46% to 64%, and wrong "buy" suggestions from 11 of 14 to 5 of 24 | Built 2026-12-29 |
-| 4 | Agent review on every pull request through GitHub (`/install-github-app`) | Proposed |
+| 4 | Agent review on every pull request, by the Claude CLI on the owner's computer: no API key, nothing of ours on GitHub | Built 2026-12-29 |
 | 5 | A daily check of the news and price sources that opens an issue when one breaks | Proposed |
 
 *Proposed* means the owner has not approved it yet. Update this table in the pull request that completes a step.
@@ -89,9 +91,11 @@ How the owner decided the unclear cases (2026-12-28):
 or the wrong shape. The app must keep the last good data, say so, and carry on with the other sources. A new source is added there too.
 Never inject faults into the live service. `tests/test_evals.py` breaks matching rules on purpose and checks that the gate notices.
 
-**Before steps 4 and 5:** the repository is public, so anyone can write an issue or a pull request that an agent would read. Only the
-owner may trigger an agent, workflows get the fewest permissions that work, code from forks never runs with secrets, and agents on GitHub
-never merge or deploy. Both steps use API credit or the owner's Claude plan.
+**Agents and the public repository:** anyone can write an issue or a pull request that an agent would read. Only the owner may trigger
+an agent, workflows get the fewest permissions that work, code from forks never runs with secrets, and no agent merges or deploys by itself.
+The review refuses pull requests by others, never runs the code it reads, and its session has no commands, network or keys. Never add
+a self-hosted GitHub runner on this computer: in a public repository, a stranger's pull request could then run code here.
+The `review` check guards against forgetting; it is not a lock, because an agent with the owner's GitHub login could set it.
 
 **Left out on purpose:** teams of agents and heavy specification frameworks. For one developer and a project this size they add cost
 and little quality. Reconsider if either changes.

@@ -196,7 +196,7 @@ None of it is needed to run the app. The app's own optional Claude features are 
 | [`/designing-dashboard`](.claude/skills/designing-dashboard/SKILL.md) | The look of the portfolio board and the news page: widgets, charts, colours, phone view, and six ready interactions (toggle squash, hold to confirm, pill glide, expanding search, liquid heart, number pop-in for amounts of money). Has browser checks with invented data | "add a widget with my dividends per company", "the board feels crowded" |
 | [`/adding-summarize-button`](.claude/skills/adding-summarize-button/SKILL.md) | The Summarize button and its 110-word limit. Has a word-count check | "make the summaries shorter" |
 
-**Agents, commands, hooks, MCP servers**: none in this project. Reviews use Claude Code's built-in `/code-review`.
+**Agents, commands, hooks, MCP servers**: none in this project. The review of a pull request is a separate Claude session, started by `tools/review_pr.py`.
 
 **Harness**
 
@@ -209,6 +209,7 @@ None of it is needed to run the app. The app's own optional Claude features are 
 | [tests/test_faults.py](tests/test_faults.py) | Makes every outside source fail on purpose |
 | [tests/test_toolkit.py](tests/test_toolkit.py) | Fails when a skill, agent, hook or workflow is missing from this section, or a skill breaks the format rules |
 | [ci.yml](.github/workflows/ci.yml) | Runs `tests`, `evals`, `lint` and `secrets` on every pull request; `main` accepts nothing else |
+| [tools/review_pr.py](tools/review_pr.py) | Reviews a pull request with the Claude CLI on this computer (its login, no API key), comments, and sets the `review` check. The reviewer can only read a copy of the code |
 | [deploy.ps1](deploy.ps1) | The only way to the live service; returns to the previous version if the new one doesn't start |
 | Task board | GitHub issues on the owner's private project board; how it is used is in docs/SDLC.md |
 
