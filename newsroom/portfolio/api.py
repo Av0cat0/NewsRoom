@@ -10,7 +10,7 @@ from pathlib import Path
 from flask import Blueprint, jsonify, request, send_file
 
 from .metrics import RANGES
-from .prices import SourceError
+from .prices import SourceError, quoted_in_agorot
 from .service import InputError, PortfolioService
 
 log = logging.getLogger("newsroom.portfolio.api")
@@ -51,7 +51,7 @@ def _id(v) -> int:
 
 def _instrument(i: dict) -> dict:
     return {k: i[k] for k in ("id", "key", "symbol", "paper_no", "name", "type", "exchange", "currency", "price", "price_date")} | \
-           {"manual": i["provider"] == "manual"}
+           {"manual": i["provider"] == "manual", "agorot": quoted_in_agorot(i["currency"], i["exchange"], i["type"])}
 
 
 def _trade(b: dict, today: str) -> dict:

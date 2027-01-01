@@ -270,3 +270,17 @@ def test_ibkr_report_is_imported_once(svc, monkeypatch):
         return httpx.Response(200, text=ref if request.url.path.endswith("SendRequest") else report({}))
     run = lambda: ibkr.sync(svc, httpx.Client(transport=httpx.MockTransport(handler)))
     assert run()["added"] == 1 and run()["already"] == 1
+
+
+def test_tel_aviv_prices_are_marked_as_quoted_in_agorot(web):
+    """The page shows and takes these prices in agorot, as the exchange quotes them; what is stored stays in shekels."""
+    fund, _ = buy(web, "5122510", qty=10, price=3)
+    us, _ = buy(web, "AAPL", qty=1, price=250)
+    assert (fund["agorot"], us["agorot"]) == (True, False)
+    assert fund["price"] == pytest.approx(3.1946)                                                # 319.46 agorot, kept as shekels
+    assert {h["paper_no"] or h["symbol"]: h["agorot"] for h in summary(web)["holdings"]} == {"5122510": True, "AAPL": False}
+    assert web.get("/api/portfolio/transactions", query_string={"id": fund["id"]}).get_json()["instrument"]["agorot"] is True
+    rows = web.get("/api/portfolio/search", query_string={"q": "LUMI"}).get_json()["rows"]
+    assert rows and rows[0]["agorot"] is True                                                    # known before the price arrives
+    typed = web.post("/api/portfolio/manual", json={"name": "Private note", "currency": "ILS", "type": "fund", "price": 12}).get_json()
+    assert typed["instrument"]["agorot"] is False                                                # the owner types these in shekels

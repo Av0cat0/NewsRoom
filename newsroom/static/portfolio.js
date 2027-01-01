@@ -33,6 +33,10 @@ function money(v, ccy, { sign = false, compact = false, digits } = {}) {
   try { return new Intl.NumberFormat("en-US", o).format(v); } catch (e) { return v.toFixed(2) + " " + ccy; }
 }
 const price = (v, ccy) => money(v, ccy, { digits: Math.abs(v) < 10 ? 4 : 2 });
+/** A price of one unit, v in shekels or the instrument's own currency. Where Tel Aviv quotes agorot (inst.agorot), it is
+    shown and typed in agorot; what is sent to the server and every amount of money stay in shekels. */
+const perUnit = (inst) => (inst.agorot ? 100 : 1);
+const unitPrice = (v, inst) => (!inst.agorot ? price(v, inst.currency) : missing(v) ? "-" : num(v * 100, Math.abs(v) < .1 ? 4 : 2) + " ag");
 function pct(v, { sign = true, digits = 1 } = {}) {
   if (missing(v)) return "-";
   return new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: sign ? "exceptZero" : "negative" }).format(v);
@@ -264,15 +268,15 @@ const heldFor = (d) => (d < 60 ? `${d} days` : d < 730 ? `${Math.round(d / 30.4)
 const cell = (h, part, text, tag) => amount(`holdings.${h.id}.${part}`, text, tag);
 const COLUMNS = {   // id: [heading, sort value, cell, shown at first]
   c_qty: ["Quantity", (h) => h.qty, (h) => num(h.qty, 4), true],
-  c_avg: ["Average cost", (h) => h.avg_cost, (h) => cell(h, "avg", price(h.avg_cost, h.currency)), true],
-  c_price: ["Price", (h) => h.price, (h) => [cell(h, "price", price(h.price, h.currency)), el("small", { text: (h.stale ? "old: " : "") + day(h.price_date) })], true],
+  c_avg: ["Average cost", (h) => h.avg_cost, (h) => cell(h, "avg", unitPrice(h.avg_cost, h)), true],
+  c_price: ["Price", (h) => h.price, (h) => [cell(h, "price", unitPrice(h.price, h)), el("small", { text: (h.stale ? "old: " : "") + day(h.price_date) })], true],
   c_value: ["Value", (h) => h.value, (h) => cell(h, "value", M(h.value)), true],
   c_weight: ["Weight", (h) => h.weight, (h) => pct(h.weight, { sign: false }), true],
   c_day: ["Latest day", (h) => h.day_pct, (h) => signed(h.day_pct, pct(h.day_pct, { digits: 2 })), true],
   c_gain: ["Gain", (h) => h.gain_pct, (h) => [signed(h.gain_pct, pct(h.gain_pct)), cell(h, "gain", money(h.gain_native, h.currency, { sign: true }), "small")], true],
   c_spark: ["Past year", (h) => (h.spark.length ? h.spark.at(-1) / h.spark[0] : null), (h) => spark(h.spark), true],
-  c_range: ["52-week range", (h) => (h.high52 > h.low52 ? (h.price - h.low52) / (h.high52 - h.low52) : null), (h) => (h.high52 > h.low52 ? [el("span", { class: "range52", title: `${price(h.low52, h.currency)} to ${price(h.high52, h.currency)}` },
-    el("i", { style: `left:${Math.min(100, Math.max(0, (h.price - h.low52) / (h.high52 - h.low52) * 100))}%` })), el("small", {}, cell(h, "low", price(h.low52, h.currency)), " to ", cell(h, "high", price(h.high52, h.currency)))] : "-"), false],
+  c_range: ["52-week range", (h) => (h.high52 > h.low52 ? (h.price - h.low52) / (h.high52 - h.low52) : null), (h) => (h.high52 > h.low52 ? [el("span", { class: "range52", title: `${unitPrice(h.low52, h)} to ${unitPrice(h.high52, h)}` },
+    el("i", { style: `left:${Math.min(100, Math.max(0, (h.price - h.low52) / (h.high52 - h.low52) * 100))}%` })), el("small", {}, cell(h, "low", unitPrice(h.low52, h)), " to ", cell(h, "high", unitPrice(h.high52, h)))] : "-"), false],
   c_held: ["Held for", (h) => h.held_days, (h) => heldFor(h.held_days), false],
   c_realized: ["Gain from sales", (h) => h.realized, (h) => cell(h, "realized", h.realized ? M(h.realized, { sign: true }) : "-"), false],
   c_divs: ["Dividends", (h) => h.dividends, (h) => cell(h, "dividends", h.dividends ? M(h.dividends) : "-"), false],
@@ -281,7 +285,7 @@ const COLUMNS = {   // id: [heading, sort value, cell, shown at first]
   c_pe: ["P/E", (h) => h.pe, (h) => num(h.pe, 1), false],
   c_yield: ["Dividend yield", (h) => h.dividend_yield, (h) => pct(h.dividend_yield, { sign: false, digits: 2 }), false],
   c_cap: ["Company value", (h) => h.market_cap, (h) => cell(h, "cap", money(h.market_cap, h.currency, { compact: true })), false],
-  c_target: ["Analyst target", (h) => h.target_upside, (h) => (h.target ? [cell(h, "target", price(h.target, h.currency)), el("small", { text: pct(h.target_upside) })] : "-"), false],
+  c_target: ["Analyst target", (h) => h.target_upside, (h) => (h.target ? [cell(h, "target", unitPrice(h.target, h)), el("small", { text: pct(h.target_upside) })] : "-"), false],
   c_earnings: ["Next results", (h) => h.earnings_date, (h) => day(h.earnings_date), false],
 };
 const shownColumns = () => (D.columns || Object.keys(COLUMNS).filter((c) => COLUMNS[c][3])).filter((c) => COLUMNS[c]);
@@ -481,7 +485,7 @@ function picker(onPick, inside) {                                     // inside:
   async function choose(i) {
     const r = rows[i], q = input.value.trim(); if (busy || !q) return;
     seq++; show(false);
-    if (r) { say(); onPick({ name: r.name, symbol: r.symbol, paper_no: r.paper_no, exchange: r.market, currency: r.currency, price: null }, { find: async () => (await api("find", { q: r.key })).instrument }); return; }
+    if (r) { say(); onPick({ name: r.name, symbol: r.symbol, paper_no: r.paper_no, exchange: r.market, currency: r.currency, agorot: r.agorot, price: null }, { find: async () => (await api("find", { q: r.key })).instrument }); return; }
     const mine = ++looking; busy = true; say(el("p", { class: "hint" }, waiting("Looking it up")));     // not in the list: nothing to show in a window yet
     try {
       const { instrument } = await api("find", { q });
@@ -509,7 +513,7 @@ let forms = 0;
 function tradeForm(inst, { tx, done, find } = {}) {
   let kind = tx ? tx.kind : "buy", asked = 0, finding = null, wait = false, sending = false;
   const form = el("form"), place = "trade" + ++forms, today = D.today, box = (more) => el("input", { type: "number", min: 0, step: "any", ...more });
-  const qty = box({ required: true, value: tx && tx.qty }), cost = box({ required: true, value: tx && tx.price }), fee = box({ value: tx && tx.fee ? tx.fee : null, placeholder: "0" }), date = el("input", { type: "date", max: today, required: true, value: tx ? tx.date : today });
+  const qty = box({ required: true, value: tx && tx.qty }), cost = box({ required: true, value: tx && (inst.agorot ? +(tx.price * 100).toFixed(6) : tx.price) }), fee = box({ value: tx && tx.fee ? tx.fee : null, placeholder: "0" }), date = el("input", { type: "date", max: today, required: true, value: tx ? tx.date : today });
   const sum = el("span", { class: "none" }), err = el("p", { class: "err", role: "alert", hidden: true }), hint = el("p", { class: "hint full", hidden: true, style: "margin:0" });
   const about = el("span"), costName = el("span", { class: "cap" }), feeName = el("span", { class: "cap" }), shimmer = waiting("Retrieving price", { hidden: true }), trouble = el("p", { class: "err", role: "status", style: "margin:0" });
   const seg = options("Buy or sell", [["buy", "Bought"], ["sell", "Sold"]], kind, (k) => { kind = k; update(); }).root; seg.classList.add("full"); seg.style.justifySelf = "start";
@@ -521,9 +525,9 @@ function tradeForm(inst, { tx, done, find } = {}) {
   function lock() { save.disabled = wait || sending; save.textContent = sending ? (tx ? "Saving…" : "Adding…") : tx ? "Save" : "Add"; }
   function hold(on) { wait = on; cost.disabled = on; if (on) cost.value = ""; shimmer.hidden = !on; lock(); update(); }
   function describe() {
-    about.textContent = ""; about.append([inst.symbol || inst.paper_no, inst.exchange, inst.currency && `priced in ${inst.currency}`].filter(Boolean).join(" · "));
-    if (inst.price != null) about.append(" · latest ", amount(place + ".latest", price(inst.price, inst.currency)), ` on ${day(inst.price_date)}`);
-    const unit = inst.currency ? `, in ${inst.currency}` : ""; costName.textContent = "Price per unit" + unit; feeName.textContent = `Fee${unit} (optional)`;
+    about.textContent = ""; about.append([inst.symbol || inst.paper_no, inst.exchange, inst.currency && `priced in ${inst.agorot ? "agorot" : inst.currency}`].filter(Boolean).join(" · "));
+    if (inst.price != null) about.append(" · latest ", amount(place + ".latest", unitPrice(inst.price, inst)), ` on ${day(inst.price_date)}`);
+    const unit = inst.currency ? `, in ${inst.currency}` : ""; costName.textContent = "Price per unit" + (inst.agorot ? ", in agorot" : unit); feeName.textContent = `Fee${unit} (optional)`;
   }
   /** The stored instrument. One look-up at a time; after a failure the next call tries again. */
   function known() {
@@ -535,7 +539,7 @@ function tradeForm(inst, { tx, done, find } = {}) {
   }
   async function retrieve() {
     const mine = ++asked, on = date.value || today; trouble.textContent = "";
-    const show = (p) => { hold(false); cost.value = +p.toFixed(4); update(); };
+    const show = (p) => { hold(false); cost.value = +(p * perUnit(inst)).toFixed(4); update(); };
     if (inst.id && on === today && inst.price != null) { show(inst.price); return; }
     hold(true);
     try {
@@ -551,12 +555,16 @@ function tradeForm(inst, { tx, done, find } = {}) {
     }
   }
   function update() {
-    const q = parseFloat(qty.value), p = parseFloat(cost.value), f = parseFloat(fee.value) || 0;
+    const q = parseFloat(qty.value), p = parseFloat(cost.value) / perUnit(inst), f = parseFloat(fee.value) || 0;     // p: in shekels, or the instrument's currency
     if (q > 0 && p > 0 && inst.currency) { if (!sum.children.length) sum.replaceChildren(el("span"), el("span")); sum.children[0].textContent = kind === "buy" ? "Total cost " : "You received "; Interactions.popNumber(sum.children[1], money(q * p + (kind === "buy" ? f : -f), inst.currency), place + ".sum"); }
     else sum.textContent = "";
-    const agorot = inst.currency === "ILS" && inst.price && p > inst.price * 25;          // Tel Aviv prices are quoted in agorot
-    hint.hidden = !agorot; hint.textContent = "";
-    if (agorot) hint.append("That looks like agorot. Prices here are in shekels. ", el("button", { type: "button", class: "link", onclick: () => { cost.value = +(p / 100).toFixed(4); update(); } }, `Use ${price(p / 100, "ILS")}`));
+    // a price some hundred times off the latest one was typed in the other unit
+    const other = inst.currency === "ILS" && inst.price && p > 0 && (inst.agorot ? p < inst.price / 25 : p > inst.price * 25);
+    hint.hidden = !other; hint.textContent = "";
+    if (!other) return;
+    const meant = inst.agorot ? p * 100 : p / 100;
+    hint.append(inst.agorot ? "That looks like shekels. Prices here are in agorot. " : "That looks like agorot. Prices here are in shekels. ",
+      el("button", { type: "button", class: "link", onclick: () => { cost.value = +(meant * perUnit(inst)).toFixed(4); update(); } }, `Use ${unitPrice(meant, inst)}`));
   }
   [qty, cost, fee].forEach((i) => i.addEventListener("input", update)); cost.addEventListener("input", () => { asked++; source.set("manual"); trouble.textContent = ""; });
   date.addEventListener("change", () => { if (source.value === "auto") retrieve(); });
@@ -564,7 +572,7 @@ function tradeForm(inst, { tx, done, find } = {}) {
     e.preventDefault(); if (wait || sending) return; sending = true; err.hidden = true; lock();
     try {
       await known(); if (!form.isConnected || !dlg.open) return;                      // closed while waiting: nothing is added
-      await api("transaction", { id: tx ? tx.id : undefined, instrument_id: inst.id, kind, date: date.value, qty: +qty.value, price: +cost.value, fee: +fee.value || 0 }); toast(tx ? "Saved" : `${inst.name} added`); await load(); done ? done() : dlg.close(); soon();
+      await api("transaction", { id: tx ? tx.id : undefined, instrument_id: inst.id, kind, date: date.value, qty: +qty.value, price: +(cost.value / perUnit(inst)).toFixed(8), fee: +fee.value || 0 }); toast(tx ? "Saved" : `${inst.name} added`); await load(); done ? done() : dlg.close(); soon();
     } catch (x) { err.hidden = false; err.textContent = failText(x); } finally { sending = false; lock(); }
   });
   form.append(el("div", { class: "chosen" }, el("b", { dir: "auto", text: inst.name }), about),
@@ -588,7 +596,7 @@ async function transactionsDialog(id) {
     Interactions.holdToConfirm(b, async () => { try { await api("transaction/delete", { id: t.id }); toast("Deleted"); await load(); D.empty ? dlg.close() : again(); } catch (e) { err.hidden = false; err.textContent = failText(e); } }); return b; };
   const err = el("p", { class: "err", role: "alert", hidden: true }), now = el("input", { type: "number", min: 0, step: "any", value: inst.price, "aria-label": "Price now" });
   openDialog(inst.name, [note([inst.symbol || inst.paper_no, inst.exchange, inst.currency].filter(Boolean).join(" · ")),
-    r.rows.length ? table([["Date"], [""], ["Quantity", 1], ["Price", 1], ["Fee", 1], [""]], r.rows.slice().reverse().map((t) => [day(t.date), t.kind === "buy" ? "Bought" : "Sold", num(t.qty, 6), amount(`tx.${t.id}.price`, price(t.price, inst.currency)), amount(`tx.${t.id}.fee`, t.fee ? money(t.fee, inst.currency) : "-"),
+    r.rows.length ? table([["Date"], [""], ["Quantity", 1], ["Price", 1], ["Fee", 1], [""]], r.rows.slice().reverse().map((t) => [day(t.date), t.kind === "buy" ? "Bought" : "Sold", num(t.qty, 6), amount(`tx.${t.id}.price`, unitPrice(t.price, inst)), amount(`tx.${t.id}.fee`, t.fee ? money(t.fee, inst.currency) : "-"),
       el("span", {}, el("button", { type: "button", class: "link", onclick: () => tradeDialog(inst, { tx: t, done: back }) }, "Change"), " ", del(t))])) : enough("No transactions."), err,
     el("div", { class: "actions" }, inst.manual ? [now, el("button", { type: "button", onclick: async () => { try { await api("manual", { id, price: +now.value }); toast("Price updated"); await load(); back(); } catch (e) { err.hidden = false; err.textContent = failText(e); } } }, "Update price"), el("span", { class: "grow" })] : null,
       el("button", { type: "button", class: "primary", onclick: () => tradeDialog(inst, { done: back }) }, "+ Buy or sell"))]);

@@ -15,7 +15,7 @@ import httpx
 import yaml
 
 from ..universe import norm
-from .prices import Funder, SourceError, Yahoo, make_client
+from .prices import Funder, SourceError, Yahoo, make_client, quoted_in_agorot
 from .store import PortfolioStore
 
 log = logging.getLogger("newsroom.portfolio.catalog")
@@ -238,7 +238,8 @@ class Catalog:
                 continue
             hits.append(((rank, r["key"] not in held, groups.get(r["type"], 1), -(r["weight"] or 0), len(r["name"] or ""), r["key"]), r))
         hits.sort(key=lambda h: h[0])
-        return [{**{c: r[c] for c in COLS if c not in ("weight", "origin")}, "held": r["key"] in held} for _, r in hits[:limit]]
+        return [{**{c: r[c] for c in COLS if c not in ("weight", "origin")}, "held": r["key"] in held,
+                 "agorot": quoted_in_agorot(r["currency"], r["market"], r["type"])} for _, r in hits[:limit]]
 
     def count(self) -> int:
         return len(self._load())

@@ -76,7 +76,7 @@ const HELP = {
   // columns of the holdings table
   c_qty: { what: "How many shares or units you hold.", how: "Adjusted for share splits." },
   c_avg: { what: "What you paid per share on average, fees included." },
-  c_price: { what: "The latest price in the holding's own currency.", read: "The date shows how fresh it is." },
+  c_price: { what: "The latest price of one unit, in the holding's own currency. Tel Aviv prices are in agorot (ag), as banks quote them: 100 ag is one shekel.", read: "The date shows how fresh it is." },
   c_value: { what: "What the holding is worth today, in the currency chosen at the top." },
   c_weight: { what: "The holding's share of all your holdings, without cash." },
   c_day: { what: "The move in the latest trading day." },

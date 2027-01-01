@@ -15,7 +15,7 @@ from ..universe import norm
 from . import metrics as M
 from .catalog import Catalog
 from .identify import Identifier, Match
-from .prices import Funder, Quote, SourceError, TheMarker, Yahoo
+from .prices import Funder, Quote, SourceError, TheMarker, Yahoo, quoted_in_agorot
 from .store import PortfolioStore, now
 
 log = logging.getLogger("newsroom.portfolio")
@@ -411,6 +411,7 @@ class PortfolioService:
             rows.append({
                 "id": h.id, "name": h.name, "symbol": h.symbol or inst["paper_no"] or "", "paper_no": inst["paper_no"], "type": h.type,
                 "currency": h.currency, "exchange": inst["exchange"], "manual": inst["provider"] == "manual", "qty": native.qty,
+                "agorot": quoted_in_agorot(h.currency, inst["exchange"], h.type),
                 "avg_cost": native.avg_cost, "price": price, "price_date": h.price_date, "stale": bool(inst["error"]), "value": value,
                 "value_native": native.qty * price, "day_amount": day, "day_pct": day / (value - day) if value - day else None,
                 "gain_native": native.qty * price - native.cost, "gain_pct": (native.qty * price / native.cost - 1) if native.cost else None,
