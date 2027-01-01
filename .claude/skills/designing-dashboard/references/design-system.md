@@ -55,3 +55,4 @@ Same colours, header, menu and controls. It is a dense list for scanning: the he
 - Pies and long legends were replaced with ranked bars. The donut for "By holding" stays because the owner chose it.
 - Axis labels repeated the same month many times until they were limited to one per month.
 - Starter widgets once overlapped, and the grid quietly moved them. The script now checks this.
+- A Tel Aviv unit shown as ₪1.50 read as a wrong price: the owner knows it as 150 agorot. Show a price per unit with `unitPrice`, never `price`; amounts of money stay in shekels.

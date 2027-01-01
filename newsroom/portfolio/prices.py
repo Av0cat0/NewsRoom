@@ -24,6 +24,12 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 MINOR_UNITS = {"ILA": ("ILS", 0.01), "GBp": ("GBP", 0.01), "GBX": ("GBP", 0.01), "ZAc": ("ZAR", 0.01)}
 
 
+def quoted_in_agorot(currency: str | None, exchange: str | None, type_: str | None) -> bool:
+    """Tel Aviv quotes a unit in agorot, and so do banks and price sites. Prices are stored, and money is added up, in
+    shekels: this only says how a price per unit is shown and typed. An index is in points."""
+    return currency == "ILS" and exchange == "Tel Aviv" and type_ != "index"
+
+
 class SourceError(Exception):
     """The source did not answer or answered with something unusable. Not the same as 'no such security'."""
 

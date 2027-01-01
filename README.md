@@ -40,6 +40,8 @@ Open it from the menu. The first visit asks for your first instrument; after tha
 - **Currency follows the security**: a paper number is priced in shekels unless the fund itself is priced in a foreign
   currency; `TEVA` is the New York share in dollars and `629014` is the Tel Aviv one in shekels. Totals switch between ILS and USD,
   and past values use each day's exchange rate.
+- **Tel Aviv prices per unit are in agorot** (`ag`), as banks quote them, on screen and where you type them. Values, fees,
+  gains and what is stored stay in shekels, and so do instruments you add yourself.
 - **Customize**: drag widgets by their title, resize them from the edges, remove them, or switch any of the 45 on and off under *Add widget*.
   The layout is saved in the database. Narrow windows show one column and cannot be rearranged.
 - **Favourites**: while customizing, press the heart on a widget. Afterwards only your favourites show a heart. They are kept in the database,
@@ -193,7 +195,7 @@ None of it is needed to run the app. The app's own optional Claude features are 
 
 | Skill | What for | Say, for example |
 |---|---|---|
-| [`/designing-dashboard`](.claude/skills/designing-dashboard/SKILL.md) | The look of the portfolio board and the news page: widgets, charts, colours, phone view, and six ready interactions (toggle squash, hold to confirm, pill glide, expanding search, liquid heart, number pop-in for amounts of money). Has browser checks with invented data | "add a widget with my dividends per company", "the board feels crowded" |
+| [`/designing-dashboard`](.claude/skills/designing-dashboard/SKILL.md) | The look of the portfolio board and the news page: widgets, charts, colours, phone view, how prices are written (Tel Aviv ones in agorot), and six ready interactions (toggle squash, hold to confirm, pill glide, expanding search, liquid heart, number pop-in for amounts of money). Has browser checks with invented data | "add a widget with my dividends per company", "the board feels crowded" |
 | [`/adding-summarize-button`](.claude/skills/adding-summarize-button/SKILL.md) | The Summarize button and its 110-word limit. Has a word-count check | "make the summaries shorter" |
 
 **Agents, commands, hooks, MCP servers**: none in this project. The review of a pull request is a separate Claude session, started by `tools/review_pr.py`.
