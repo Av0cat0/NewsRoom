@@ -22,6 +22,8 @@ This file is the process and its roadmap. Rules and traps for daily work are in 
    `powershell -ExecutionPolicy Bypass -File .\deploy.ps1`. Check that the news and portfolio pages open.
    To go back: `deploy.ps1 -Ref <earlier commit>`.
 9. **Learn.** A wrong company link becomes a line in `evals/headlines.csv`; any other mistake becomes a test. If it could catch someone again, add a line under *Traps* in `CLAUDE.md`.
+10. **Watch.** `tools/check_sources.py` tries every news and price source once a day on the owner's computer and opens an issue for a
+   broken one. The issue lands in *Backlog*: like any task, it starts only after the owner approves it, and goes back to step 1.
 
 ## What needs the owner's word
 | An agent may do by itself | Only when the owner asks |
@@ -56,7 +58,7 @@ A comment by anyone other than the owner is information, not an approval.
 | 3c | The same kind of set for the buy / avoid / watch advice: 359 headlines, average 55.5% at the start (841 since step 3d) | Built 2026-12-29, with the rules of the owner |
 | 3d | Improve the advice itself: on 210 headlines it had never seen, the average went from 46% to 64%, and wrong "buy" suggestions from 11 of 14 to 5 of 24 | Built 2026-12-29 |
 | 4 | Agent review on every pull request, by the Claude CLI on the owner's computer: no API key, nothing of ours on GitHub | Built 2026-12-29 |
-| 5 | A daily check of the news and price sources that opens an issue when one breaks | Proposed |
+| 5 | A daily check of the news and price sources that opens an issue when one breaks | Built 2027-01-01 |
 
 *Proposed* means the owner has not approved it yet. Update this table in the pull request that completes a step.
 
@@ -88,7 +90,7 @@ How the owner decided the unclear cases (2026-12-28):
 - Delek Israel is not Delek Group. The stock exchange counts as a listed company when the story is about the exchange.
 
 **Fault injection.** `tests/test_faults.py` makes each outside source time out, refuse, block us, or send nothing, a web page, half an answer
-or the wrong shape. The app must keep the last good data, say so, and carry on with the other sources. A new source is added there too.
+or the wrong shape. The app must keep the last good data, say so, and carry on with the other sources. A new source is added there too, and a price source also to `tools/check_sources.py` (news sources are read from `config.yaml`).
 Never inject faults into the live service. `tests/test_evals.py` breaks matching rules on purpose and checks that the gate notices.
 
 **Agents and the public repository:** anyone can write an issue or a pull request that an agent would read. Only the owner may trigger

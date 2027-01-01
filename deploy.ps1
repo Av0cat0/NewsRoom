@@ -91,6 +91,10 @@ if ($problem) {
     if (Start-Version $previous) { throw "Deploy failed: $problem. The previous version is running again, from $previous" }
     throw "Deploy failed: $problem. Going back to $previous failed too; see $data\newsroom.log"
 }
+# the daily source check follows the live version, if it is installed (install_source_check.ps1)
+if ((Get-ScheduledTask -TaskName "NewsRoom source check" -ErrorAction SilentlyContinue) -and (Test-Path "$folder\install_source_check.ps1")) {
+    try { & "$folder\install_source_check.ps1" -ServiceTask $TaskName } catch { Write-Warning "The source check was not moved to this version: $_" }
+}
 Write-Host "Live: $(git -C $repo log -1 --format='%h %s' $sha)"
 Write-Host "Folder: $folder"
 if ($previous -and $previous -ne $folder) { Write-Host "Before: $previous" }
