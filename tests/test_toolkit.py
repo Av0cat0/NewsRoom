@@ -36,6 +36,12 @@ def test_the_readme_lists_nothing_that_is_gone():
     assert {x for x in re.findall(r"`/([a-z-]+)`", SECTION)} - {"code-review"} == {p.name for p in SKILLS}
 
 
+def test_the_diagram_shows_the_written_steps():
+    steps = re.findall(r"^(\d+)\. \*\*(.+?)\.\*\*", (ROOT / "docs" / "SDLC.md").read_text(encoding="utf-8"), re.M)
+    drawn = re.findall(r">(\d+)\. ([^<]+)</text>", (ROOT / "docs" / "sdlc.svg").read_text(encoding="utf-8"))
+    assert steps and drawn == steps, "Steps changed in docs/SDLC.md: change docs/sdlc.svg too"
+
+
 @pytest.mark.parametrize("folder", SKILLS, ids=lambda p: p.name)
 def test_skill_format(folder):
     assert "SKILL.md" in [p.name for p in folder.iterdir()] and not (folder / "README.md").exists()

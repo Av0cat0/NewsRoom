@@ -2,6 +2,10 @@
 Agents do the work, automated checks decide whether it is acceptable, and the owner approves the intent and the merge.
 This file is the process and its roadmap. Rules and traps for daily work are in `CLAUDE.md`; commands are explained in `README.md`.
 
+![Ten steps from plan to watch. The owner approves the plan, the merge and the deploy; the main Claude session does the work; a separate Claude session reviews it; GitHub and local scripts run the checks](sdlc.svg)
+
+Solid lines are the normal path, dashed lines go back to an earlier step. A change to the steps changes `docs/sdlc.svg` too.
+
 ## The steps for every change
 1. **Plan.** For anything larger than a small fix, write a short spec first: the goal, what is out of scope, and how we will know it
    works. The owner approves it before code is written. Put it in the pull request description.
@@ -24,6 +28,23 @@ This file is the process and its roadmap. Rules and traps for daily work are in 
 9. **Learn.** A wrong company link becomes a line in `evals/headlines.csv`; any other mistake becomes a test. If it could catch someone again, add a line under *Traps* in `CLAUDE.md`.
 10. **Watch.** `tools/check_sources.py` tries every news and price source once a day on the owner's computer and opens an issue for a
    broken one. The issue lands in *Backlog*: like any task, it starts only after the owner approves it, and goes back to step 1.
+
+## What steers each step
+The main Claude session does the work in every step, with `CLAUDE.md` loaded. Only the review starts another agent. There are no custom
+agents, hooks, commands or MCP servers.
+
+| Step | Spawned agent | Skills | Instructions besides this file | What lets it pass |
+|---|---|---|---|---|
+| 1 Plan | - | - | - | The owner approves the plan |
+| 2 Branch | - | - | - | - |
+| 3 Build | - | `designing-dashboard` for anything visible, with the built-in `dataviz` for a new chart; `adding-summarize-button` for that button | `CLAUDE.md`: *Rules* and *Traps* | - |
+| 4 Verify | - | `designing-dashboard`: its browser check | `CLAUDE.md`: *Traps* (evals) | `pytest`, `ruff`, and the two eval scores for matching or advice |
+| 5 Pull request | - | - | `CLAUDE.md`: *Working here* | `tests`, `evals`, `lint`, `secrets` (`.github/workflows/ci.yml`) |
+| 6 Review | One separate Claude session, read-only, started by `tools/review_pr.py` | - | The prompt in `tools/review_pr.py`, and `CLAUDE.md` from `main` | The `review` check |
+| 7 Merge | - | - | - | The owner's word, and all five checks |
+| 8 Deploy | - | - | `CLAUDE.md`: *The live service* | The owner's word; `deploy.ps1` goes back if the new version does not answer |
+| 9 Learn | - | - | `CLAUDE.md`: *Traps* | The owner decides unclear eval answers |
+| 10 Watch | - (a script, no AI) | - | - | The owner approves the new task |
 
 ## What needs the owner's word
 | An agent may do by itself | Only when the owner asks |

@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 1270 622" width="1270" height="622" role="img" aria-label="Ten steps across five lanes. The owner approves the plan, the merge and the deploy. The main Claude session does the work, one separate Claude session reviews it, and GitHub and scripts on the owner's computer run the checks.">
+<style>
+text{fill:#0b0b0b;font-family:"Segoe UI",-apple-system,Helvetica,Arial,sans-serif}
+.a,.b{fill:none;stroke:#0b0b0b;stroke-width:1.5}.b{stroke:#b3003c;stroke-dasharray:5 4}
+.l{font-size:12px}.l.p{fill:#b3003c;font-weight:700}
+.n rect{fill:#fff;stroke:#0b0b0b;stroke-width:1.5}.n text{font-size:12.5px}
+.n.rev rect{fill:#0b0b0b}.n.rev text{fill:#fff}
+.n.gh rect,.n.pc rect{fill:#00a86b;stroke:#00a86b}
+</style>
+<rect x="-10" width="1270" height="622" fill="#fff"/>
+<defs>
+<marker id="h" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#0b0b0b"/></marker>
+<marker id="h2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#b3003c"/></marker></defs>
+<rect x="0" y="44" width="1250" height="96" fill="#ffd6e0"/>
+<text x="12" y="89" font-size="14" font-weight="700">Owner</text>
+<text x="12" y="107" font-size="11.5">approves</text>
+<rect x="0" y="156" width="1250" height="96" fill="#fff"/>
+<text x="12" y="201" font-size="14" font-weight="700">Main Claude</text>
+<text x="12" y="219" font-size="11.5">session in the editor</text>
+<rect x="0" y="268" width="1250" height="96" fill="#f1f1ef"/>
+<text x="12" y="313" font-size="14" font-weight="700">Spawned Claude</text>
+<text x="12" y="331" font-size="11.5">separate session</text>
+<rect x="0" y="380" width="1250" height="96" fill="#fff"/>
+<text x="12" y="425" font-size="14" font-weight="700">GitHub</text>
+<text x="12" y="443" font-size="11.5">checks and records</text>
+<rect x="0" y="492" width="1250" height="96" fill="#f1f1ef"/>
+<text x="12" y="537" font-size="14" font-weight="700">Owner's computer</text>
+<text x="12" y="555" font-size="11.5">scripts, no AI</text>
+<text x="184" y="28" text-anchor="middle" font-size="14" font-weight="700">1. Plan</text>
+<text x="296" y="28" text-anchor="middle" font-size="14" font-weight="700">2. Branch</text>
+<text x="408" y="28" text-anchor="middle" font-size="14" font-weight="700">3. Build</text>
+<text x="520" y="28" text-anchor="middle" font-size="14" font-weight="700">4. Verify</text>
+<text x="632" y="28" text-anchor="middle" font-size="14" font-weight="700">5. Pull request</text>
+<text x="744" y="28" text-anchor="middle" font-size="14" font-weight="700">6. Review</text>
+<text x="856" y="28" text-anchor="middle" font-size="14" font-weight="700">7. Merge</text>
+<text x="968" y="28" text-anchor="middle" font-size="14" font-weight="700">8. Deploy</text>
+<text x="1080" y="28" text-anchor="middle" font-size="14" font-weight="700">9. Learn</text>
+<text x="1192" y="28" text-anchor="middle" font-size="14" font-weight="700">10. Watch</text>
+<path d="M184 178V120" class="a" marker-end="url(#h)"/>
+<text x="190" y="152" text-anchor="start" class="l ">asks</text>
+<path d="M232 92H296V176" class="a" marker-end="url(#h)"/>
+<text x="302" y="152" text-anchor="start" class="l ">yes</text>
+<path d="M344 204H358" class="a" marker-end="url(#h)"/>
+<path d="M456 204H470" class="a" marker-end="url(#h)"/>
+<path d="M568 204H582" class="a" marker-end="url(#h)"/>
+<path d="M904 204H918" class="a" marker-end="url(#h)"/>
+<path d="M1016 204H1030" class="a" marker-end="url(#h)"/>
+<path d="M520 230V512" class="a" marker-end="url(#h)"/>
+<text x="526" y="484" text-anchor="start" class="l ">runs</text>
+<path d="M632 230V400" class="a" marker-end="url(#h)"/>
+<text x="638" y="372" text-anchor="start" class="l ">starts</text>
+<path d="M680 204H744V288" class="a" marker-end="url(#h)"/>
+<text x="750" y="262" text-anchor="start" class="l ">spawns</text>
+<path d="M744 342V400" class="a" marker-end="url(#h)"/>
+<text x="750" y="372" text-anchor="start" class="l ">sets</text>
+<path d="M792 428H806" class="a" marker-end="url(#h)"/>
+<path d="M632 454V470H856V456" class="a" marker-end="url(#h)"/>
+<text x="744" y="484" text-anchor="middle" class="l ">all five must pass</text>
+<path d="M696 316H408V232" class="b" marker-end="url(#h2)"/>
+<text x="416" y="308" text-anchor="start" class="l p">problem: fix,</text>
+<text x="416" y="333" text-anchor="start" class="l p">push, review</text>
+<path d="M856 118V176" class="a" marker-end="url(#h)"/>
+<text x="862" y="152" text-anchor="start" class="l ">yes</text>
+<path d="M968 118V176" class="a" marker-end="url(#h)"/>
+<text x="974" y="152" text-anchor="start" class="l ">yes</text>
+<path d="M856 230V400" class="a" marker-end="url(#h)"/>
+<text x="862" y="372" text-anchor="start" class="l ">merges</text>
+<path d="M968 230V512" class="a" marker-end="url(#h)"/>
+<text x="974" y="484" text-anchor="start" class="l ">starts</text>
+<path d="M1016 540H1142" class="a" marker-end="url(#h)"/>
+<text x="1080.0" y="532" text-anchor="middle" class="l ">live version</text>
+<path d="M1192 514V456" class="a" marker-end="url(#h)"/>
+<text x="1198" y="488" text-anchor="start" class="l ">opens</text>
+<path d="M1240 428H1244V608H184V232" class="b" marker-end="url(#h2)"/>
+<text x="408" y="602" text-anchor="start" class="l p">a broken source becomes a new task; it waits until the owner approves it</text>
+<g class="n main"><rect x="136" y="178" width="96" height="52" rx="3"/><text x="184" y="201" text-anchor="middle" font-weight="700">Writes</text><text x="184" y="217" text-anchor="middle">a short spec</text></g>
+<g class="n you"><rect x="136" y="66" width="96" height="52" rx="3"/><text x="184" y="89" text-anchor="middle" font-weight="700">Approve</text><text x="184" y="105" text-anchor="middle">the plan</text></g>
+<g class="n main"><rect x="248" y="178" width="96" height="52" rx="3"/><text x="296" y="201" text-anchor="middle" font-weight="700">Creates</text><text x="296" y="217" text-anchor="middle">a branch</text></g>
+<g class="n main"><rect x="360" y="178" width="96" height="52" rx="3"/><text x="408" y="201" text-anchor="middle" font-weight="700">Writes</text><text x="408" y="217" text-anchor="middle">code and tests</text></g>
+<g class="n main"><rect x="472" y="178" width="96" height="52" rx="3"/><text x="520" y="201" text-anchor="middle" font-weight="700">Verifies</text><text x="520" y="217" text-anchor="middle">the change</text></g>
+<g class="n pc"><rect x="472" y="514" width="96" height="52" rx="3"/><text x="520" y="537" text-anchor="middle" font-weight="700">Tests, evals</text><text x="520" y="553" text-anchor="middle">browser check</text></g>
+<g class="n main"><rect x="584" y="178" width="96" height="52" rx="3"/><text x="632" y="201" text-anchor="middle" font-weight="700">Opens the</text><text x="632" y="217" text-anchor="middle">pull request</text></g>
+<g class="n gh"><rect x="584" y="402" width="96" height="52" rx="3"/><text x="632" y="425" text-anchor="middle" font-weight="700">ci.yml</text><text x="632" y="441" text-anchor="middle">4 checks</text></g>
+<g class="n rev"><rect x="696" y="290" width="96" height="52" rx="3"/><text x="744" y="313" text-anchor="middle" font-weight="700">Reviews</text><text x="744" y="329" text-anchor="middle">reads only</text></g>
+<g class="n gh"><rect x="696" y="402" width="96" height="52" rx="3"/><text x="744" y="425" text-anchor="middle" font-weight="700">review</text><text x="744" y="441" text-anchor="middle">5th check</text></g>
+<g class="n you"><rect x="808" y="66" width="96" height="52" rx="3"/><text x="856" y="89" text-anchor="middle" font-weight="700">Say</text><text x="856" y="105" text-anchor="middle">merge</text></g>
+<g class="n main"><rect x="808" y="178" width="96" height="52" rx="3"/><text x="856" y="201" text-anchor="middle" font-weight="700">Merges</text><text x="856" y="217" text-anchor="middle">that one only</text></g>
+<g class="n gh"><rect x="808" y="402" width="96" height="52" rx="3"/><text x="856" y="425" text-anchor="middle" font-weight="700">main</text><text x="856" y="441" text-anchor="middle">protected</text></g>
+<g class="n you"><rect x="920" y="66" width="96" height="52" rx="3"/><text x="968" y="89" text-anchor="middle" font-weight="700">Say</text><text x="968" y="105" text-anchor="middle">deploy</text></g>
+<g class="n main"><rect x="920" y="178" width="96" height="52" rx="3"/><text x="968" y="201" text-anchor="middle" font-weight="700">Starts</text><text x="968" y="217" text-anchor="middle">the deploy</text></g>
+<g class="n pc"><rect x="920" y="514" width="96" height="52" rx="3"/><text x="968" y="537" text-anchor="middle" font-weight="700">deploy.ps1</text><text x="968" y="553" text-anchor="middle">or goes back</text></g>
+<g class="n main"><rect x="1032" y="178" width="96" height="52" rx="3"/><text x="1080" y="201" text-anchor="middle" font-weight="700">Adds a test,</text><text x="1080" y="217" text-anchor="middle">eval or rule</text></g>
+<g class="n pc"><rect x="1144" y="514" width="96" height="52" rx="3"/><text x="1192" y="537" text-anchor="middle" font-weight="700">Source check</text><text x="1192" y="553" text-anchor="middle">once a day</text></g>
+<g class="n gh"><rect x="1144" y="402" width="96" height="52" rx="3"/><text x="1192" y="425" text-anchor="middle" font-weight="700">Issue</text><text x="1192" y="441" text-anchor="middle">in Backlog</text></g></svg>

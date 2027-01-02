@@ -200,6 +200,10 @@ A prospectus moving from draft to final is a new event. This product does not ca
 NewsRoom is developed with Claude Code. The *harness* is what steers and checks the agent; the *toolkit* is what it can call on.
 None of it is needed to run the app. The app's own optional Claude features are under *Summaries* and *Advice per story*.
 
+How a change goes from idea to live, and who does what ([all the steps](docs/SDLC.md)):
+
+![Ten steps from plan to watch. The owner approves the plan, the merge and the deploy; the main Claude session does the work; a separate Claude session reviews it; GitHub and local scripts run the checks](docs/sdlc.svg)
+
 **Skills** (`.claude/skills/`): instructions that Claude Code loads by itself when a request matches, or when you type the name.
 
 | Skill | What for | Say, for example |
