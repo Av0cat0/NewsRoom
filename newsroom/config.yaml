@@ -95,7 +95,6 @@ sources:
   - {name: Calcalist/CTech (GNews), url: "https://news.google.com/rss/search?q=site:calcalistech.com+when:1d&hl=en-IL&gl=IL&ceid=IL:en", credibility: 1.05}
   - {name: Calcalist HE (GNews),    url: "https://news.google.com/rss/search?q=site:calcalist.co.il+when:1d&hl=he&gl=IL&ceid=IL:he", credibility: 1.05}
   - {name: JPost (GNews),           url: "https://news.google.com/rss/search?q=site:jpost.com+Israel+startup+when:1d&hl=en-IL&gl=IL&ceid=IL:en", credibility: 0.9}
-  - {name: NoCamels (GNews),        url: "https://news.google.com/rss/search?q=site:nocamels.com+when:2d&hl=en-IL&gl=IL&ceid=IL:en", credibility: 0.9}
   - {name: Israeli exits (GNews),   url: "https://news.google.com/rss/search?q=%D7%90%D7%A7%D7%96%D7%99%D7%98+OR+%D7%A8%D7%95%D7%9B%D7%A9%D7%AA+%D7%A1%D7%98%D7%90%D7%A8%D7%98%D7%90%D7%A4+when:1d&hl=he&gl=IL&ceid=IL:he", credibility: 0.85, quiet_days: 10}
   # TASE Data Hub "Public Offerings-Online": upcoming + open offerings (IPO pipeline). Key: TASE_API_KEY in .env.
   # language: en-US gives English issuer names, he-IL gives Hebrew ones.
