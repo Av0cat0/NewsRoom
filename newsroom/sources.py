@@ -26,6 +26,8 @@ def fetch_feed(src: dict, client: httpx.Client) -> list[Article]:
     r = client.get(src["url"], headers={"User-Agent": UA}, timeout=20, follow_redirects=True)
     r.raise_for_status()
     feed = feedparser.parse(r.content)
+    if not feed.version and not feed.entries:      # a web page or an error text, not a feed that is empty today
+        raise ValueError("the answer is not a news feed")
     out = []
     for e in feed.entries:
         title = _TAGS.sub("", e.get("title", "")).strip()

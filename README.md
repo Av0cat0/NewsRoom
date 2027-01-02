@@ -119,10 +119,19 @@ The service is a scheduled task (poller + web UI in one process) that starts at 
 its own copy of the code, so work in this folder never reaches it until you deploy. In `%USERPROFILE%\.newsroom\`:
 - `releases\` - one folder per deployed version, taken from GitHub; `venvs\` - the pinned packages; `repo.git` - the download
 - `newsroom.db`, `newsroom.log` - the data. Not in the project, because it sits in OneDrive and a live SQLite file must not be synced
+- `source-check.log`, `source-check.json` - what the daily source check found
 - `newsroom.before-deploy.db` - a copy of the database from just before the last deploy
 
 Only merged versions are accepted unless you add `-AllowUnmerged`. If the new version does not answer, the previous one is
 started again. **After changing `.env` here, deploy again**: each version gets its own copy.
+
+**Daily source check** (optional, needs the `gh` command logged in): `powershell -ExecutionPolicy Bypass -File .\install_source_check.ps1`
+after a deploy; `-Remove` stops it. Once a day it tries every news and price source, and opens a GitHub issue for one that is broken:
+at once when it fails three times in a few minutes, after three days of "too many requests", or when it works but has had nothing new
+for `quiet_days` (in `newsroom/config.yaml`). Nothing is reported twice while its issue is open, or while there is no internet.
+Issues are public, so they hold only the source, the kind of failure and dates. Interactive Brokers is not checked: it is private.
+`python tools/check_sources.py --dry-run` checks now and only prints.
+
 To try changes without touching the service, run the tests; `python -m newsroom.main` in this folder uses the live database and port.
 
 ## Setup
@@ -212,6 +221,7 @@ None of it is needed to run the app. The app's own optional Claude features are 
 | [tests/test_toolkit.py](tests/test_toolkit.py) | Fails when a skill, agent, hook or workflow is missing from this section, or a skill breaks the format rules |
 | [ci.yml](.github/workflows/ci.yml) | Runs `tests`, `evals`, `lint` and `secrets` on every pull request; `main` accepts nothing else |
 | [tools/review_pr.py](tools/review_pr.py) | Reviews a pull request with the Claude CLI on this computer (its login, no API key), comments, and sets the `review` check. The reviewer can only read a copy of the code |
+| [tools/check_sources.py](tools/check_sources.py) | Tries every news and price source once a day (a Windows task, no AI) and opens an issue in *Backlog* for a broken one. An agent fixes it only after the owner approves it |
 | [deploy.ps1](deploy.ps1) | The only way to the live service; returns to the previous version if the new one doesn't start |
 | Task board | GitHub issues on the owner's private project board; how it is used is in docs/SDLC.md |
 

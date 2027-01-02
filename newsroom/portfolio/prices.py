@@ -160,7 +160,7 @@ class Yahoo:
                     _get(self.client, "https://fc.yahoo.com")
                     c = _get(self.client, "https://query1.finance.yahoo.com/v1/test/getcrumb")
                     if c.status_code != 200 or not c.text:
-                        raise SourceError("Yahoo gave no session")
+                        raise SourceError(f"Yahoo gave no session (answered {c.status_code})")
                     self._crumb = c.text
                 crumb = self._crumb
             r = send(crumb)

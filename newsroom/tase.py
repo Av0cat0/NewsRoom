@@ -74,6 +74,14 @@ def open_articles(data: dict, credibility: float) -> list[Article]:
     return out
 
 
+def read(src: dict, client: httpx.Client) -> list[Article]:
+    """Ask once, and let every failure through (the daily source check wants to see it)."""
+    lang, cred = src.get("language", "en-US"), src.get("credibility", 1.2)
+    up = _get(client, "/v1/tase-offering/upcoming", lang)
+    op = _get(client, "/v1/tase-offering/open", lang)
+    return upcoming_articles(up, cred) + open_articles(op, cred)
+
+
 def fetch(src: dict, client: httpx.Client) -> list[Article]:
     global _disabled
     if _disabled:
@@ -82,14 +90,11 @@ def fetch(src: dict, client: httpx.Client) -> list[Article]:
         _disabled = "TASE_API_KEY not set"
         log.warning("TASE offerings disabled: %s", _disabled)
         return []
-    lang, cred = src.get("language", "en-US"), src.get("credibility", 1.2)
     try:
-        up = _get(client, "/v1/tase-offering/upcoming", lang)
-        op = _get(client, "/v1/tase-offering/open", lang)
+        return read(src, client)
     except httpx.HTTPStatusError as e:
         if e.response.status_code in (401, 403, 429):
             _disabled = f"API refused access (HTTP {e.response.status_code})"
             log.warning("TASE offerings disabled for this run: %s - check key/subscription.", _disabled)
             return []
         raise
-    return upcoming_articles(up, cred) + open_articles(op, cred)

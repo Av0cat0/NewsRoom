@@ -75,7 +75,9 @@ class Catalog:
                 r = self.client.get(NASDAQ + name, timeout=30)
             except httpx.HTTPError as e:
                 raise SourceError(f"nasdaqtrader: {type(e).__name__}") from e
-            part = parse_symdir(r.text, listed_on) if r.status_code == 200 else []
+            if r.status_code != 200:
+                raise SourceError(f"nasdaqtrader answered {r.status_code}")
+            part = parse_symdir(r.text, listed_on)
             if len(part) < 500:
                 raise SourceError(f"nasdaqtrader: {name} is empty or changed")
             rows += part
